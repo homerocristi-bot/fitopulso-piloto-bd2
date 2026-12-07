@@ -7,3 +7,9 @@ Copia aislada de la PWA de captura (v2026.12.04-3) conectada al proyecto piloto 
 - Adaptador Supabase + PowerSync: `ps/` (compilado) y `fuente-adaptador/` (fuente; `npx vite build`).
 - La clave incluida es la **publicable** del proyecto (no secreta). La seguridad la dan RLS y la verificación SHA-256 en el servidor.
 - Origen de la decisión: NG-BD-2 en el buzón del proyecto.
+
+## 2026.12.07-7 · NG-SAG-1: flujo de aplicaciones y libro SAG
+Sección «5. Aplicaciones y libro SAG»: visita dictada → propuesta por reglas (IA real pendiente de autorización) → receta aprobada por el asesor → aplicación registrada por el aplicador → libro con los 10 campos de la Res. Ex. SAG 7.093/2025, reingreso y carencia calculados, planilla CSV e impresión.
+- `sag-catalogo.js`: extracto (36 usos foliares de tomate) de la Biblioteca regulatoria de FitoPulso Aplicaciones 2025, con etiqueta y huella SHA-256. Reingreso solo donde la biblioteca lo validó; si falta, el asesor lo escribe desde la etiqueta y queda marcado.
+- `sag.js` (lógica, también en Node) y `sag-ui.js` (pantalla). Cada paso es una capa append-only en `revisiones` con `tipo` y huella: no requiere cambios en la base.
+- Pruebas: `node pruebas/sag.cjs` (29/29) y `node pruebas/sag-e2e.cjs` (18/18, servidor simulado).

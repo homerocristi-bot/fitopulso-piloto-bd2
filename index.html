@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-6</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-7</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -64,6 +64,15 @@
     <h2 id="h-reg">3. Registros y borradores</h2>
     <p class="note" id="resumen"></p>
     <div id="lista" class="lista"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-sag" id="secSag">
+    <h2 id="h-sag">5. Aplicaciones y libro SAG (piloto)</h2>
+    <p class="note">De la visita al registro que pide el SAG (Res. Ex. 7.093/2025): la app propone una receta con productos de la biblioteca de etiquetas, tú la apruebas, el aplicador anota lote, horario y equipo, y la app calcula el reingreso y la carencia. <b>Datos sintéticos.</b></p>
+    <div id="sagLista" class="lista"></div>
+    <h3>Libro de aplicaciones</h3>
+    <div id="sagLibro"></div>
+    <div class="row"><button class="b" id="sagCsv">Descargar planilla (Excel)</button><button class="b" id="sagImprimir">Imprimir o guardar PDF</button></div>
   </section>
 
   <section class="card" aria-labelledby="h-hist">
@@ -115,6 +124,8 @@
   <button class="b p" id="respaldarBar">Respaldar pendientes</button>
 </div>
 
+<dialog id="dlgSag"><div class="in" id="dlgSagIn"></div></dialog>
+<div id="sagPrint"></div>
 <dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
 <dialog id="dlgCam"><div class="in">
   <video id="camVideo" playsinline muted autoplay></video>
@@ -127,5 +138,8 @@
 <script src="reglas.js"></script>
 <script src="app.js"></script>
 <script src="piloto.js"></script>
+<script src="sag-catalogo.js"></script>
+<script src="sag.js"></script>
+<script src="sag-ui.js"></script>
 </body>
 </html>

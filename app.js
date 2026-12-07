@@ -3,7 +3,8 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.04-3";
+const VERSION = "2026.12.07-7";
+const revB = (r) => (r.revisiones || []).filter((v) => !v.tipo); // revisiones del borrador (las capas del flujo SAG llevan «tipo»)
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },
@@ -377,7 +378,7 @@ async function generarLectura(id) {
 
 /* ================= lista ================= */
 function estado(r) {
-  if (r.revisiones.length) return ["Revisado por el asesor", "st2"];
+  if (revB(r).length) return ["Revisado por el asesor", "st2"];
   const sin = audiosSinTexto(r);
   if (r.lecturas.length) return [sin ? `Borrador parcial · ${sin} audio(s) sin transcribir` : "Borrador para revisar", "st1"];
   if (sin) return [`Falta transcribir ${sin} audio(s)`, "st0"];
@@ -439,7 +440,7 @@ async function openReg(id) {
       <details class="more"${ult ? "" : " open"}><summary>${ult ? "Corregir transcripción" : "Escribir lo que dice el audio"}</summary><textarea data-transc="${a.sha256}">${esc(ult ? ult.texto : "")}</textarea><button class="b" data-gtransc="${a.sha256}">Guardar como capa nueva</button></details></div>`;
   }
   const lec = r.lecturas.length ? r.lecturas[r.lecturas.length - 1] : null;
-  const cur = r.revisiones.length ? r.revisiones[r.revisiones.length - 1] : lec;
+  const rb = revB(r); const cur = rb.length ? rb[rb.length - 1] : lec;
   const items = cur ? cur.items : []; const sectores = PREDIOS.find((p) => p.id === r.predio.id).sectores;
   const cap = r.captura || {}; const vivo = (cap.texto_en_vivo || []).map((v) => v.estado === "ok" ? "ok" : v.estado === "apagado" ? "apagado" : srTexto(v.error));
   const dudasG = lec ? (lec.dudas_generales || (lec.sector_distinto ? [`El dictado menciona ${lec.sector_mencionado}, pero se guardó en ${r.sector.n}.`] : [])) : [];
@@ -450,7 +451,7 @@ async function openReg(id) {
     ${fotos ? `<div class="att">${fotos}</div>` : ""}
     ${audios}
     <div class="mono">huella nota ${r.original.sha256_texto.slice(0, 16)}… · ${r.original.archivos.length} archivo(s)</div>
-    ${lec ? `<h3 style="margin:0">Borrador (${r.revisiones.length ? "revisión " + r.revisiones.length + " del asesor" : "lectura " + esc(lec.motor)})</h3>
+    ${lec ? `<h3 style="margin:0">Borrador (${rb.length ? "revisión " + rb.length + " del asesor" : "lectura " + esc(lec.motor)})</h3>
     ${dudasG.map((d) => `<div class="warn">${esc(d)}</div>`).join("")}
     <label for="secConf">Sector confirmado</label><select id="secConf">${sectores.map((s) => `<option ${s.n === (cur.sector_confirmado || r.sector.n) ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>
     <p class="note">${esc(lec.resumen || "")}</p>
@@ -470,7 +471,7 @@ async function openReg(id) {
     const its = [...$("items").querySelectorAll(".item[data-frase]")].filter((el) => !el.querySelector("[data-f=borrar]").checked)
       .map((el) => ({ categoria: el.querySelector("[data-f=categoria]").value, texto: el.querySelector("[data-f=texto]").value, labor: el.querySelector("[data-f=labor]").value || null, frase_origen: el.dataset.frase || "", fuente: el.dataset.fuente || null, temas: JSON.parse(el.dataset.temas || "[]") }));
     const nr = await agregarCapa(r.id, "revisiones", { creado: new Date().toISOString(), sector_confirmado: $("secConf").value, items: its, autor: "asesor (este teléfono)" });
-    $("dmsg").innerHTML = `<span class="ok">Revisión ${nr.revisiones.length} guardada. El original y la lectura automática se conservan.</span>`; render();
+    $("dmsg").innerHTML = `<span class="ok">Revisión ${revB(nr).length} guardada. El original y la lectura automática se conservan.</span>`; render();
   };
 }
 function itemHTML(it, i) {
@@ -811,5 +812,5 @@ openDB().then(async (d) => {
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura, getAj, setAj, autoSync, render }; // piloto BD-2: piloto.js usa getAj, setAj y autoSync
+window.__fp = { getReg, agregarCapa, textoRegistro: baseTexto, PREDIOS, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura, getAj, setAj, autoSync, render }; // piloto BD-2: piloto.js usa getAj, setAj y autoSync
 })();

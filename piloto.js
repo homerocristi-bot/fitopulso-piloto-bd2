@@ -1,7 +1,7 @@
 /* Piloto BD-2: inicio de sesión de prueba, sincronización periódica, equipo compartido, revocación y registro de eventos.
    Archivo propio de la copia de prueba; la app publicada no lo tiene. */
 (function () {
-  const VERSION_PILOTO = "piloto 2026.12.07-6";
+  const VERSION_PILOTO = "piloto 2026.12.07-7";
   const $ = (id) => document.getElementById(id);
   const fp = () => window.__fp; const getAj = (k, d) => fp().getAj(k, d), setAj = (k, v) => fp().setAj(k, v), autoSync = () => fp().autoSync();
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -120,6 +120,7 @@
 
   /* ---- historia por predio: registros locales (propios y bajados del servidor) agrupados por predio ---- */
   const fechaH = (ts) => new Date(ts).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const TIPOS = { propuesta_aplicacion: "propuesta de aplicación", recomendacion_aprobada: "receta aprobada", aplicacion_ejecutada: "aplicación registrada (libro SAG)" };
   const item = (i) => [i.categoria, i.texto].filter(Boolean).join(": ") + (i.labor ? " (" + i.labor + ")" : "");
   async function historia() {
     const regs = (await fp().allRegs()).sort((a, b) => b.creado.localeCompare(a.creado)); const sel = $("histPredio");
@@ -129,10 +130,11 @@
     const del = regs.filter((r) => r.predio.id === actual);
     $("histLista").innerHTML = !del.length ? '<p class="note">Aún no hay registros.</p>' : del.map((r) => {
       const a = r.original.archivos, nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
-      const capas = [...r.transcripciones.map((t) => ["transcripción", t.texto, t.motor]), ...r.revisiones.map((v) => ["revisión" + (v.sector_confirmado ? " · " + v.sector_confirmado : ""), v.texto || (v.items || []).map(item).join(" · "), v.autor || ""])];
+      const capas = [...r.transcripciones.map((t) => ["transcripción", t.texto, t.motor]), ...r.revisiones.map((v) => v.tipo ? [TIPOS[v.tipo] || v.tipo, v.resumen || "", v.autor || v.motor || ""] : ["revisión" + (v.sector_confirmado ? " · " + v.sector_confirmado : ""), v.texto || (v.items || []).map(item).join(" · "), v.autor || ""])];
+      const revisado = r.revisiones.some((v) => !v.tipo);
       const lec = r.lecturas[r.lecturas.length - 1];
-      const items = !r.revisiones.length && lec?.items ? lec.items.map(item).slice(0, 4) : [];
-      return `<article class="rec"><h3><span>${fechaH(r.creado)} · ${esc(r.sector.n)}</span><span class="st ${r.revisiones.length ? "st2" : "st1"}">${r.revisiones.length ? "revisado" : "sin revisar"}</span></h3>
+      const items = !revisado && lec?.items ? lec.items.map(item).slice(0, 4) : [];
+      return `<article class="rec"><h3><span>${fechaH(r.creado)} · ${esc(r.sector.n)}</span><span class="st ${revisado ? "st2" : "st1"}">${revisado ? "revisado" : "sin revisar"}</span></h3>
         <div class="note">${nA} audio · ${nF} foto(s)${r.ubicacion ? " · GPS" : ""} · ${pendiente(r) ? "<b>sin subir</b>" : "en el servidor"} · rev ${r.rev}</div>
         ${r.original.texto.trim() ? `<div class="q">Nota original: ${esc(r.original.texto.slice(0, 200))}</div>` : ""}
         ${capas.map(([t, x, m]) => `<div class="capa"><span class="note">${esc(t)}${m ? " (" + esc(m) + ")" : ""}:</span> ${esc(String(x).slice(0, 200))}</div>`).join("")}

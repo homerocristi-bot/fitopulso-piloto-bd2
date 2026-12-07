@@ -48,6 +48,7 @@ const sync = (p) => p.evaluate(() => window.__fp.autoSync());
   assert((await regs(A.p)).find((x) => x.id === id).revs.length === 4 && (await regs(B.p)).find((x) => x.id === id).revs.length === 4, "las 4 capas en ambos equipos");
   // T3: equipo compartido
   await capa(B.p, id, "pendiente de ana");
+  await entrar(B.p, "beto"); let m = await B.p.textContent("#psMsg"); // faltaba en la copia publicada
   assert(/No se cambió de usuario/.test(m) && (await regs(B.p)).length === 2, "cambio a otro usuario rechazado si hay pendientes; datos intactos");
   assert(await B.p.evaluate(() => localStorage.getItem("fp-piloto-bd2-auth")) === null, "la sesión del segundo usuario se cierra");
   await entrar(B.p, "ana"); await sync(B.p); assert((await regs(B.p)).every((x) => x.srv === x.rev), "ana vuelve y sube lo pendiente");
@@ -64,6 +65,6 @@ const sync = (p) => p.evaluate(() => window.__fp.autoSync());
   r = await regs(C.p); assert(r.length === 1 && r[0].id === id, "revocación: borradas las copias ya subidas, conservado el pendiente (" + r.length + ")");
   m = await C.p.textContent("#psMsg"); assert(/revocado/.test(m), "aviso de revocación visible");
   await C.p.click("#psDiag"); await sleep(500); const d = JSON.parse(await C.p.textContent("#psDiagOut"));
-  assert(d.version === "piloto 2026.12.07-6" && d.propietario && "app_lista_ms" in d && "listo_desde_entrar_ms" in d && Array.isArray(d.eventos), "diagnóstico con versión, propietario, tiempos y eventos");
+  assert(d.version === "piloto 2026.12.07-7" && d.propietario && "app_lista_ms" in d && "listo_desde_entrar_ms" in d && Array.isArray(d.eventos), "diagnóstico con versión, propietario, tiempos y eventos");
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

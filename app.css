@@ -72,3 +72,11 @@ dialog .in{padding:16px;display:flex;flex-direction:column;gap:12px}
 .labor{font-size:13px;font-weight:600;color:var(--leaf)}
 .warnbox{background:var(--soilbg);color:var(--ink);border:1px solid var(--soil);border-radius:10px;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;gap:8px}
 .warnbox ol{margin:0;padding-left:20px}
+/* NG-SAG-1 */
+.okbox{background:#e8f5e9;border:1px solid #81c784;border-radius:8px;padding:8px 10px;margin-top:6px}
+table.libro{border-collapse:collapse;font-size:11px;min-width:900px}
+table.libro th,table.libro td{border:1px solid #ccc;padding:3px 5px;text-align:left;vertical-align:top}
+table.libro th{background:#eef5ef}
+#sagPrint{display:none}
+@media print{body.imprimiendo>*{display:none!important}body.imprimiendo #sagPrint{display:block!important}#sagPrint table{font-size:9px;min-width:0;width:100%}#sagPrint h1{font-size:15px}}
+#sagLista .rec h3{flex-wrap:wrap}#sagLista .st{white-space:normal}

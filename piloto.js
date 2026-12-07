@@ -2,11 +2,14 @@
    Archivo propio de la copia de prueba; la app publicada no lo tiene. */
 (function () {
   const $ = (id) => document.getElementById(id);
+  const fp = () => window.__fp; const getAj = (k, d) => fp().getAj(k, d), setAj = (k, v) => fp().setAj(k, v), autoSync = () => fp().autoSync();
+  const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const msg = (h) => { $("psMsg").innerHTML = h; };
   let sinConexion = 0;
   $("psDiag").onclick = async () => {
     const o = $("psDiagOut"); o.hidden = false; o.textContent = "Leyendo estado…";
-    try { const e = await FPSync.estadoPS(); o.textContent = JSON.stringify({ version: "piloto 2026.12.07-3", enLinea: navigator.onLine, servidor: await getAj("servidor", ""), ...e }, null, 1); }
+    try { const e = await FPSync.estadoPS(); const regs = (await fp().allRegs()).map((r) => ({ id: r.id.slice(0, 8), rev: r.rev, servidor_rev: r.sync?.servidor?.rev ?? null, archivos: r.original.archivos.length, creado: r.creado }));
+      o.textContent = JSON.stringify({ version: "piloto 2026.12.07-4", enLinea: navigator.onLine, servidor: await getAj("servidor", ""), registros_telefono: regs, ...e }, null, 1); }
     catch (err) { o.textContent = "error: " + (err.message || err); }
   };
   async function mostrar() {

@@ -13,3 +13,8 @@ Sección «5. Aplicaciones y libro SAG»: visita dictada → propuesta por regla
 - `sag-catalogo.js`: extracto (36 usos foliares de tomate) de la Biblioteca regulatoria de FitoPulso Aplicaciones 2025, con etiqueta y huella SHA-256. Reingreso solo donde la biblioteca lo validó; si falta, el asesor lo escribe desde la etiqueta y queda marcado.
 - `sag.js` (lógica, también en Node) y `sag-ui.js` (pantalla). Cada paso es una capa append-only en `revisiones` con `tipo` y huella: no requiere cambios en la base.
 - Pruebas: `node pruebas/sag.cjs` (29/29) y `node pruebas/sag-e2e.cjs` (18/18, servidor simulado).
+
+## /medir/ · Medir por puntos y Regué (NG-FP-5)
+App aparte en `medir/` (su propio service worker, base local y sesión): puntos fijos, 3 profundidades, agua disponible con semáforo, último riego y botón «Regué» para el regador. Lee FitoPocket por Bluetooth web (Chrome en Android) con el protocolo del firmware vigente, o una sonda simulada.
+- Requiere en Supabase la migración `06_medir_por_puntos.sql` y en PowerSync los Sync Streams `07_sync_streams_medir.yaml` (en la documentación del proyecto).
+- Adaptador: `medir/ps/` (compilado) y `medir/fuente/` (fuente; `npx vite build`). Prueba local: `node medir/pruebas/e2e.cjs http://localhost:8099/medir/` (12/12, adaptador falso con `?prueba`).

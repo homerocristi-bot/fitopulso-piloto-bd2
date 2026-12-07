@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medir por puntos · piloto</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#141a16">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="medir.css">
+</head><body>
+<div class="piloto">PILOTO · datos sintéticos · <span id="ver"></span></div>
+
+<section id="vEntrar" hidden><main>
+<h1>Medir por puntos</h1><p class="mut">Entre con un usuario de prueba.</p>
+<form id="fEntrar"><label>Correo<input id="eCorreo" type="email" autocomplete="username" required></label>
+<label>Clave<input id="eClave" type="password" autocomplete="current-password" required></label>
+<button class="pri" type="submit">Entrar</button><p id="eMsg" class="msg"></p></form>
+</main></section>
+
+<section id="vMed" hidden><main>
+<div class="top"><div><h1 id="titSec">Sector</h1><small id="sub"></small></div><button id="bMode" title="Cambiar modo de guardado">Auto</button></div>
+<div class="inst" id="inst"><span id="instTxt">FitoPocket sin conectar</span><span class="btns"><button id="bBle" class="pri">Conectar FitoPocket</button><button id="bSim">Sonda simulada</button></span></div>
+<div class="tag" aria-live="polite"><div class="code" id="code">—</div><div class="where" id="where"></div><div class="why" id="why"></div><div class="dep" id="dep"></div></div>
+<div class="riego" id="riego"></div>
+<div class="ad" id="ad"><div><b id="adv">—</b><span id="adl">Agua disponible</span></div><div class="adbar"><i id="adi"></i></div><small id="cal"></small></div>
+<div class="read"><div><b id="ce">—</b><span>CE dS/m</span></div><div><b id="hu">—</b><span>Humedad vol. %</span></div><div><b id="te">—</b><span>Temp °C</span></div></div>
+<div class="st" id="st">Conecte FitoPocket para empezar</div><div class="bar"><i id="bar"></i></div>
+<button class="pri ancho" id="bSave" hidden>Guardar en este punto</button>
+<div class="saved" id="saved"><span id="savedTxt">Guardado</span><button id="bUndo">Deshacer</button></div>
+<div class="acts"><button id="bList">Otro punto</button><button id="bNota">Nota</button><button id="bNew">Nuevo punto aquí</button><button id="bSacar" hidden>Simular: sacar sonda</button></div>
+<div class="sheet" id="shList"><h2>Puntos del sector</h2><div class="pl" id="pl"></div></div>
+<div class="sheet" id="shNota"><h2>Nota para la última medición</h2><textarea id="tx" rows="2" placeholder="Toque el micrófono del teclado y hable"></textarea><button id="bTx">Agregar nota</button></div>
+<div class="hist"><h2>Mediciones de hoy</h2>
+<table class="stack"><thead><tr><th>Hora</th><th>Punto</th><th>Prof.</th><th>Agua disp.</th><th>CE</th><th>Hum</th><th>Temp</th><th>Desde riego</th><th>Nota</th></tr></thead><tbody id="tb"></tbody></table>
+<p class="mut" id="vacio">Aún no hay mediciones hoy.</p></div>
+<p class="mut pie"><span id="sync"></span> · <a href="#" id="bSalir">Salir</a></p>
+</main></section>
+
+<section id="vReg" hidden><main class="reg">
+<h1>Regué</h1><small id="regSub" class="mut"></small>
+<button id="bRegue" class="regue"><span>REGUÉ</span><small>Toque una vez al terminar de regar</small></button>
+<div id="rmsg" class="rmsg" aria-live="polite"></div>
+<button id="bOops" class="oops" hidden>Me equivoqué, borrar ese aviso</button>
+<h2 class="rh">Mis avisos</h2><ul id="rlist" class="rlist"></ul>
+<p class="mut">Funciona sin señal: el aviso queda en el teléfono y se envía solo al volver la conexión.</p>
+<p class="mut pie"><span id="sync2"></span> · <a href="#" id="bSalir2">Salir</a></p>
+</main></section>
+
+<script type="module" src="app.js"></script>
+</body></html>

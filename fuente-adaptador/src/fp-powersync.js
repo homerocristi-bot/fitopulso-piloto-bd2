@@ -51,8 +51,8 @@ function abrir() {
     const { data } = await supabase.auth.getSession();
     if (!data.session) { abriendo = null; throw new Error("sin sesión: falta iniciar sesión"); }
     db = new PowerSyncDatabase({ schema, database: { dbFilename: "fp-piloto-bd2-" + data.session.user.id + ".sqlite" } });
-    await db.init(); t.db = performance.now();
-    db.registerListener({ statusChanged: (s) => { if (s.connected && !t.conectado) t.conectado = performance.now(); if (s.hasSynced && !t.sincronizado) t.sincronizado = performance.now(); } });
+    const t0abrir = Date.now(); await db.init(); t.db = performance.now();
+    db.registerListener({ statusChanged: (s) => { if (s.connected && !t.conectado) t.conectado = performance.now(); if (s.lastSyncedAt && s.lastSyncedAt.getTime() >= t0abrir && !t.sincronizado) t.sincronizado = performance.now(); /* primera sincronización completa de esta sesión */ } });
     db.connect(connector, { retryDelayMs: 2000, crudUploadThrottleMs: 100 }); // no se espera: sin red la app sigue
     return db;
   })());
@@ -122,14 +122,32 @@ function adaptador(org) {
 
 const cache = {};
 export const crear = (org) => (cache[org] = cache[org] || adaptador(org));
+// cerrar la base local de PowerSync del usuario actual (al cambiar de usuario o al salir)
+async function cerrar() {
+  const d = db; db = null; abriendo = null; for (const k of ["db", "conectado", "sincronizado"]) delete t[k];
+  if (d) { try { await d.disconnect(); } catch (e) {} try { await d.close(); } catch (e) {} }
+}
 export async function entrar(email, password) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password }); if (error) throw error;
-  await abrir(); return (await supabase.auth.getSession()).data.session.user.id;
+  t.entrar = performance.now(); // C8: el tiempo de apertura se mide desde el toque de «Entrar», no desde la carga de la página
+  const previo = (await supabase.auth.getSession()).data.session?.user.id;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password }); if (error) throw error;
+  if (previo && previo !== data.user.id) { L("cambio de usuario"); await cerrar(); t.entrar = performance.now(); }
+  t.sesion = performance.now();
+  await abrir(); return data.user.id;
+}
+export async function salir() { await cerrar(); await supabase.auth.signOut(); }
+export async function usuario() { return (await supabase.auth.getSession()).data.session?.user.id || null; }
+// acceso a una organización según las membresías sincronizadas: null si todavía no hay datos del servidor
+export async function acceso(org) {
+  if (!db || !db.currentStatus.hasSynced) return null;
+  const m = await db.getOptional("SELECT rol FROM membresias WHERE org_id = ? AND (revocada IS NULL OR revocada = 0)", [org]);
+  const otras = await db.getAll("SELECT org_id FROM membresias WHERE (revocada IS NULL OR revocada = 0) ORDER BY org_id");
+  return { miembro: !!m, rol: m ? m.rol : null, orgs: otras.map((x) => x.org_id) };
 }
 export async function estado() {
   const s = db?.currentStatus;
   const n = async (q, p = []) => (db ? (await db.get(q, p)).n : null);
-  return { abierto: !!db, conectado: !!s?.connected, error: errorPS(), ultimo: s?.lastSyncedAt?.toISOString?.() || null, tiempos_ms: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)])),
+  return { abierto: !!db, conectado: !!s?.connected, error: errorPS(), ultimo: s?.lastSyncedAt?.toISOString?.() || null, tiempos_ms: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)])), listo_desde_entrar_ms: t.entrar != null && t.sincronizado > t.entrar ? Math.round(t.sincronizado - t.entrar) : null,
     registros: await n("SELECT count(*) n FROM registros"), capas: await n("SELECT count(*) n FROM capas"), cola: await n("SELECT count(*) n FROM ps_crud"),
     rechazos: db ? await db.getAll("SELECT id, error FROM resultados WHERE error IS NOT NULL") : [], log: log.slice(-30) };
 }

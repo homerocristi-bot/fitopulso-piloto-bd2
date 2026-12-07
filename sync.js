@@ -26,5 +26,5 @@
   let mod = null; const ps = () => (mod = mod || import("./ps/fp-powersync.js").catch((e) => { mod = null; throw e; }));
   function PowerSync(url) { const org = url.slice(10), f = (k) => async (...a) => (await ps()).crear(org)[k](...a); return { nombre: "Supabase + PowerSync (" + org + ")", salud: f("salud"), tieneOriginal: f("tieneOriginal"), subirOriginal: f("subirOriginal"), bajarOriginal: f("bajarOriginal"), guardarRegistro: f("guardarRegistro"), listarRegistros: f("listarRegistros") }; }
   const crear = (url) => (/^powersync:/.test(url) ? PowerSync(url) : ServidorHttp(url));
-  g.FPSync = { ServidorHttp, PowerSync, crear, entrar: async (e, p) => (await ps()).entrar(e, p), estadoPS: async () => (await ps()).estado(), tokenPS: async () => (await ps()).token(), reconectarPS: async () => (await ps()).reconectar() };
+  g.FPSync = { ServidorHttp, PowerSync, crear, entrar: async (e, p) => (await ps()).entrar(e, p), estadoPS: async () => (await ps()).estado(), tokenPS: async () => (await ps()).token(), reconectarPS: async () => (await ps()).reconectar(), salirPS: async () => (await ps()).salir(), usuarioPS: async () => (await ps()).usuario(), accesoPS: async (org) => (await ps()).acceso(org) };
 })(typeof self !== "undefined" ? self : globalThis);

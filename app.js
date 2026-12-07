@@ -653,11 +653,25 @@ async function bajarDeServidor(url) {
   const s = FPSync.crear(url); const regs = await s.listarRegistros(); let n = 0, o = 0;
   for (const r of regs) {
     for (const a of r.original.archivos) { if (await getOrig(a.sha256)) continue; const b = await s.bajarOriginal(a.sha256); if (await sha(b) !== a.sha256) throw new Error("huella distinta al bajar " + a.sha256.slice(0, 10)); await tx(["originales"], "readwrite", (t) => { t.objectStore("originales").put({ sha256: a.sha256, blob: new Blob([b], { type: a.mime }), bytes: b.size, mime: a.mime, creado: new Date().toISOString(), origen: "servidor" }); }); o++; }
-    const ex = await getReg(r.id); if (!ex || (ex.rev || 1) < r.rev) { r.sync = { servidor: { rev: r.rev, ts: new Date().toISOString(), url } }; await putReg(r); n++; }
+    // piloto BD-2: comprobar y escribir en la misma transacción; si el registro tiene cambios locales sin subir no se sobrescribe
+    // (se perderían sus capas): se sube primero y el servidor fusiona
+    r.sync = { servidor: { rev: r.rev, ts: new Date().toISOString(), url } };
+    const escrito = await tx(["registros"], "readwrite", async (t) => {
+      const os = t.objectStore("registros"); const ex = await req(os.get(r.id));
+      if (ex && (ex.sync?.servidor?.rev || 0) < (ex.rev || 1)) return false;
+      if (ex && (ex.rev || 1) >= r.rev) return false;
+      os.put(r); return true;
+    });
+    if (escrito) n++;
   }
   return { n, o, total: regs.length };
 }
-async function autoSync() { if (!idb) return; const url = await getAj("servidor", ""); if (url && enLinea) sincronizar(url); }
+async function autoSync() {
+  if (!idb) return; const url = await getAj("servidor", ""); if (!url || !enLinea) return;
+  await sincronizar(url);
+  // piloto BD-2: también baja sola los cambios de otros equipos (antes sólo con «Recuperar del servidor»)
+  try { const x = await bajarDeServidor(url); if (x.n) render(); } catch (e) {}
+}
 $("srvGuardar").onclick = async () => { const u = $("srvUrl").value.trim(); await setAj("servidor", u); $("srvMsg").textContent = u ? "Dirección guardada." : "Servidor desactivado."; if (u) sincronizar(u); };
 $("srvSync").onclick = async () => { const u = await getAj("servidor", ""); if (!u) { $("srvMsg").textContent = "Primero guarda una dirección."; return; } sincronizar(u); };
 $("srvBajar").onclick = async () => { const u = await getAj("servidor", ""); if (!u) { $("srvMsg").textContent = "Primero guarda una dirección."; return; } try { const x = await bajarDeServidor(u); $("srvMsg").innerHTML = `<span class="ok">Recuperado del servidor</span> · ${x.n} registro(s) nuevos o actualizados de ${x.total}, ${x.o} original(es) verificados.`; render(); } catch (e) { $("srvMsg").innerHTML = `<span class="err">${esc(e.message || e)}</span>`; } };
@@ -797,5 +811,5 @@ openDB().then(async (d) => {
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura, getAj, setAj, autoSync }; // piloto BD-2: piloto.js usa getAj, setAj y autoSync
+window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura, getAj, setAj, autoSync, render }; // piloto BD-2: piloto.js usa getAj, setAj y autoSync
 })();

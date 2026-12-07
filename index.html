@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada. Sólo datos sintéticos: no registres información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-3</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -81,7 +81,8 @@
       <input type="email" id="psCorreo" placeholder="ana.prueba@fitopulso.test" autocomplete="username">
       <label for="psClave">Contraseña de prueba</label>
       <input type="password" id="psClave" autocomplete="current-password">
-      <div class="row"><button class="b p" id="psEntrar">Entrar</button></div>
+      <div class="row"><button class="b p" id="psEntrar">Entrar</button><button class="b" id="psDiag">Diagnóstico PowerSync</button></div>
+      <pre id="psDiagOut" class="note mono" style="white-space:pre-wrap;font-size:11px" hidden></pre>
       <div id="psMsg" class="note" role="status"></div>
       <label for="srvUrl">Dirección del servidor</label>
       <input type="text" id="srvUrl" inputmode="url" placeholder="https://…" autocomplete="off">

@@ -4,6 +4,11 @@
   const $ = (id) => document.getElementById(id);
   const msg = (h) => { $("psMsg").innerHTML = h; };
   let sinConexion = 0;
+  $("psDiag").onclick = async () => {
+    const o = $("psDiagOut"); o.hidden = false; o.textContent = "Leyendo estado…";
+    try { const e = await FPSync.estadoPS(); o.textContent = JSON.stringify({ version: "piloto 2026.12.07-3", enLinea: navigator.onLine, servidor: await getAj("servidor", ""), ...e }, null, 1); }
+    catch (err) { o.textContent = "error: " + (err.message || err); }
+  };
   async function mostrar() {
     try { const e = await FPSync.estadoPS(); msg(e.abierto ? `Sesión iniciada · PowerSync ${e.conectado ? "<span class=ok>conectado</span>" : "sin conexión"} · ${e.registros ?? 0} registro(s) en el servidor visibles · cola ${e.cola ?? 0}${e.error ? " · <span class=err>" + esc(e.error) + "</span>" : ""}` : "Sin sesión: entra con un usuario de prueba.");
       sinConexion = e.abierto && !e.conectado && navigator.onLine ? sinConexion + 1 : 0;

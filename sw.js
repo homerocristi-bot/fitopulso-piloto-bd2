@@ -1,5 +1,5 @@
 /* Service worker: guarda la app completa en el teléfono para abrirla sin señal. */
-const CACHE = "fitopulso-piloto-bd2-2026.12.07-2";
+const CACHE = "fitopulso-piloto-bd2-2026.12.07-3";
 const ARCHIVOS = ["./", "index.html", "app.css", "app.js", "zip.js", "sync.js", "reglas.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "piloto.js"];
 try { importScripts("ps/precache.js"); } catch (e) {} // adaptador PowerSync: módulo, worker y SQLite WASM para abrir sin señal

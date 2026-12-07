@@ -57,10 +57,18 @@ function abrir() {
     return db;
   })());
 }
+// reconexión explícita: tras reabrir la app sin señal, el teléfono puede quedar desconectado aunque vuelva la red
+export async function reconectar() {
+  await abrir(); L("reconectar");
+  try { await db.disconnect(); } catch (e) { L("disconnect:", e.message); }
+  db.connect(connector, { retryDelayMs: 2000, crudUploadThrottleMs: 100 });
+}
+const errorPS = () => { const f = db?.currentStatus?.dataFlowStatus; const e = f?.downloadError || f?.uploadError; return e ? (e.message || String(e)) : ""; };
 async function conectado(ms = 15000) {
-  await abrir(); const t0 = Date.now();
-  while (!db.currentStatus.connected && Date.now() - t0 < ms) await sleep(100);
-  if (!db.currentStatus.connected) throw new Error("PowerSync sin conexión");
+  await abrir(); let t0 = Date.now();
+  while (!db.currentStatus.connected && Date.now() - t0 < 6000) await sleep(100);
+  if (!db.currentStatus.connected) { await reconectar(); t0 = Date.now(); while (!db.currentStatus.connected && Date.now() - t0 < ms) await sleep(100); }
+  if (!db.currentStatus.connected) { const e = errorPS(); throw new Error("PowerSync sin conexión" + (e ? " (" + e + ")" : "") + (log.length ? " · " + log[log.length - 1].slice(25) : "")); }
 }
 async function rpc(fn, args) { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(error.code + " " + error.message); return data; }
 
@@ -121,7 +129,7 @@ export async function entrar(email, password) {
 export async function estado() {
   const s = db?.currentStatus;
   const n = async (q, p = []) => (db ? (await db.get(q, p)).n : null);
-  return { abierto: !!db, conectado: !!s?.connected, ultimo: s?.lastSyncedAt?.toISOString?.() || null, tiempos_ms: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)])),
+  return { abierto: !!db, conectado: !!s?.connected, error: errorPS(), ultimo: s?.lastSyncedAt?.toISOString?.() || null, tiempos_ms: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)])),
     registros: await n("SELECT count(*) n FROM registros"), capas: await n("SELECT count(*) n FROM capas"), cola: await n("SELECT count(*) n FROM ps_crud"),
     rechazos: db ? await db.getAll("SELECT id, error FROM resultados WHERE error IS NOT NULL") : [], log: log.slice(-30) };
 }

@@ -1,7 +1,7 @@
 /* Piloto BD-2: inicio de sesión de prueba, sincronización periódica, equipo compartido, revocación y registro de eventos.
    Archivo propio de la copia de prueba; la app publicada no lo tiene. */
 (function () {
-  const VERSION_PILOTO = "piloto 2026.12.07-5";
+  const VERSION_PILOTO = "piloto 2026.12.07-6";
   const $ = (id) => document.getElementById(id);
   const fp = () => window.__fp; const getAj = (k, d) => fp().getAj(k, d), setAj = (k, v) => fp().setAj(k, v), autoSync = () => fp().autoSync();
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -81,7 +81,7 @@
   }
   async function mostrar() {
     try {
-      await vigilar(); await revocacion();
+      await vigilar(); await revocacion(); historia().catch(() => {});
       const e = await FPSync.estadoPS();
       msg((aviso ? `<span class="err">${aviso}</span><br>` : "") + (e.abierto ? `Sesión iniciada · PowerSync ${e.conectado ? "<span class=ok>conectado</span>" : "sin conexión"} · ${e.registros ?? 0} registro(s) en el servidor visibles · cola ${e.cola ?? 0}${e.error ? " · <span class=err>" + esc(e.error) + "</span>" : ""}` : "Sin sesión: entra con un usuario de prueba."));
       sinConexion = e.abierto && !e.conectado && navigator.onLine ? sinConexion + 1 : 0;
@@ -117,6 +117,31 @@
       msg('<span class="ok">Sesión iniciada.</span> Sincronizando…'); autoSync(); setTimeout(mostrar, 3000);
     } catch (e) { msg('<span class="err">No se pudo entrar: ' + esc(e.message || e) + "</span>"); }
   };
+
+  /* ---- historia por predio: registros locales (propios y bajados del servidor) agrupados por predio ---- */
+  const fechaH = (ts) => new Date(ts).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const item = (i) => [i.categoria, i.texto].filter(Boolean).join(": ") + (i.labor ? " (" + i.labor + ")" : "");
+  async function historia() {
+    const regs = (await fp().allRegs()).sort((a, b) => b.creado.localeCompare(a.creado)); const sel = $("histPredio");
+    const predios = [...new Map(regs.map((r) => [r.predio.id, r.predio.nombre])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    const actual = sel.value || predios[0]?.[0] || "";
+    sel.innerHTML = predios.map(([id, n]) => `<option value="${esc(id)}"${id === actual ? " selected" : ""}>${esc(n)} · ${regs.filter((r) => r.predio.id === id).length} registro(s)</option>`).join("");
+    const del = regs.filter((r) => r.predio.id === actual);
+    $("histLista").innerHTML = !del.length ? '<p class="note">Aún no hay registros.</p>' : del.map((r) => {
+      const a = r.original.archivos, nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
+      const capas = [...r.transcripciones.map((t) => ["transcripción", t.texto, t.motor]), ...r.revisiones.map((v) => ["revisión" + (v.sector_confirmado ? " · " + v.sector_confirmado : ""), v.texto || (v.items || []).map(item).join(" · "), v.autor || ""])];
+      const lec = r.lecturas[r.lecturas.length - 1];
+      const items = !r.revisiones.length && lec?.items ? lec.items.map(item).slice(0, 4) : [];
+      return `<article class="rec"><h3><span>${fechaH(r.creado)} · ${esc(r.sector.n)}</span><span class="st ${r.revisiones.length ? "st2" : "st1"}">${r.revisiones.length ? "revisado" : "sin revisar"}</span></h3>
+        <div class="note">${nA} audio · ${nF} foto(s)${r.ubicacion ? " · GPS" : ""} · ${pendiente(r) ? "<b>sin subir</b>" : "en el servidor"} · rev ${r.rev}</div>
+        ${r.original.texto.trim() ? `<div class="q">Nota original: ${esc(r.original.texto.slice(0, 200))}</div>` : ""}
+        ${capas.map(([t, x, m]) => `<div class="capa"><span class="note">${esc(t)}${m ? " (" + esc(m) + ")" : ""}:</span> ${esc(String(x).slice(0, 200))}</div>`).join("")}
+        ${items.length ? `<div class="note">Borrador: ${esc(items.join(" · "))}</div>` : ""}
+        <div class="row"><button class="b" data-open="${r.id}">Ver registro</button></div></article>`;
+    }).join("");
+  }
+  $("histPredio").onchange = () => historia().catch(() => {});
+  $("histLista").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { const x = document.querySelector(`#lista [data-open="${b.dataset.open}"]`); if (x) x.click(); } };
 
   /* ---- arranque: esperar a que la app abra su base ---- */
   (async function arrancar() {

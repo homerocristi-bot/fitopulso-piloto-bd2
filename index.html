@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-5</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-6</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -64,6 +64,14 @@
     <h2 id="h-reg">3. Registros y borradores</h2>
     <p class="note" id="resumen"></p>
     <div id="lista" class="lista"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-hist">
+    <h2 id="h-hist">Historia por predio (piloto)</h2>
+    <p class="note">Todo lo registrado en un predio, del más reciente al más antiguo, con lo de todos los equipos de tu organización. Funciona sin señal con lo ya descargado.</p>
+    <label for="histPredio">Predio</label>
+    <select id="histPredio"></select>
+    <div id="histLista" class="lista"></div>
   </section>
 
   <section class="card" aria-labelledby="h-resp">

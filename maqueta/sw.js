@@ -1,5 +1,5 @@
 /* Maqueta FitoPulso NG: se guarda completa en el teléfono para abrirla sin señal. */
-const CACHE = "fitopulso-maqueta-2026.12.08-1";
+const CACHE = "fitopulso-maqueta-2026.12.08-2";
 const ARCHIVOS = ["./", "index.html", "maqueta.js", "manifest.webmanifest", "../icons/icon-192.png", "../icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("fitopulso-maqueta") && k !== CACHE) await caches.delete(k); await self.clients.claim(); })()); });

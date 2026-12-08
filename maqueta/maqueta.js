@@ -9,7 +9,7 @@ const EST = { op: "OPERATIVO", pr: "PROTOTIPO", fu: "FUTURO" };
 const est = (k) => `<span class="est ${k}">${EST[k]}</span>`;
 const LINK = {
   sag: "../#secSag", captura: "../", medir: "../medir/",
-  regue: "https://claude.ai/artifact/4zbo7zFAqN1SgbfrCLuCkM", memoria: "https://claude.ai/artifact/2TqpCwxebYCrrH76verZpv",
+  regue: "../medir/", memoria: "https://claude.ai/artifact/2TqpCwxebYCrrH76verZpv",
 };
 const abrir = (k, txt) => `<a class="b s" href="${LINK[k]}" target="_blank" rel="noopener">${txt} ↗</a>`;
 
@@ -181,7 +181,7 @@ S.regador_riegos = () => `<h2>Riegos</h2>
   <div class="card"><b>💧 S4 · regar 2 horas</b> ${est("pr")}<br><span class="note">Pedido por el asesor: agua disponible 35 % a 20 cm</span>
    <div class="row" style="margin-top:8px"><button class="b p big" data-acc="Riego avisado: S4">Regué S4</button></div></div>
   <div class="card fu-box"><b>⚗️ S1 · fertirriego con nitrato de potasio</b> ${est("fu")}<br><span class="note">3 kg por 1.000 m², repartido en 2 riegos</span></div>
-  <div class="row">${abrir("regue", "Abrir «Regué» (prototipo)")}${abrir("medir", "Medir por puntos")}</div>`;
+  <div class="row">${abrir("regue", "Abrir «Regué» del piloto")}</div><p class="note">En el piloto, «Regué» aparece al entrar con el usuario regador.</p>`;
 
 /* ===== ENCARGADO ===== */
 S.encargado_tablero = () => `<h2>Los Tilos · hoy</h2>

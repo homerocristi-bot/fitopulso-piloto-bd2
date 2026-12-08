@@ -1,6 +1,6 @@
 /* FitoPulso · Medir por puntos y Regué (piloto NG-FP-5, datos sintéticos). */
 import * as BLE from "./ble.js";
-const VERSION = "medir 2026.12.07-1";
+const VERSION = "medir 2026.12.08-1";
 const PRUEBA = new URLSearchParams(location.search).has("prueba");
 const A = await import(PRUEBA ? "./pruebas/fake-medir.js" : "./ps/fp-medir.js");
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ if ("serviceWorker" in navigator && !PRUEBA) navigator.serviceWorker.register("s
 
 let ORG = null, ROL = null, SECTOR = pref("sector", null);
 let PTS = [], CAL = [], MED = [], RIEGO = null;
-let cur = -1, dep = 0, how = "ruta", buf = [], esperarCambio = false, ultima = null, saving = null, undoT = null, inst = null, auto = pref("auto", true);
+let refGuardada = null, cur = -1, dep = 0, how = "ruta", buf = [], esperarCambio = false, ultima = null, saving = null, undoT = null, inst = null, auto = pref("auto", true);
 
 function vista(v) { for (const id of ["vEntrar", "vMed", "vReg"]) $(id).hidden = id !== v; }
 async function inicio() {
@@ -115,7 +115,9 @@ function lectura(r) {
   buf.push(r); if (buf.length > 6) buf.shift();
   const rg = (f) => Math.max(...buf.map((x) => x[f])) - Math.min(...buf.map((x) => x[f]));
   const estable = buf.length === 6 && rg("hum") <= 1 && rg("ce") <= 0.06 && rg("temp") <= 0.4;
-  if (esperarCambio) { if (!estable && buf.length >= 2) esperarCambio = false; else { $("st").textContent = `Guardado. Baje o mueva la sonda a ${DEP[dep]} cm`; return; } }
+  if (esperarCambio) { // cambio real respecto de lo guardado: sacar la sonda (arriba) o una lectura claramente distinta
+    const g = refGuardada; if (!g || Math.abs(r.hum - g.hum) > 1 || Math.abs(r.ce - g.ce) > 0.06 || Math.abs(r.temp - g.temp) > 0.4) { esperarCambio = false; buf = [r]; }
+    else { buf = []; $("bar").style.width = "0"; $("st").textContent = `Guardado. Baje o mueva la sonda a ${DEP[dep]} cm`; return; } }
   $("bar").style.width = Math.round((estable ? 1 : Math.min(0.95, buf.length / 7)) * 100) + "%";
   if (!estable) { $("st").textContent = "Estabilizando…"; $("bSave").hidden = true; return; }
   const prom = (f) => buf.reduce((a, x) => a + x[f], 0) / buf.length; const u = buf[buf.length - 1];
@@ -126,7 +128,7 @@ async function guardar() {
   const p = PTS[cur]; if (!p || !ultima) return; const mr = minRiego();
   const m = await A.guardarMedicion(ORG, { punto_id: p.id, sector: SECTOR, prof: DEP[dep], hum_raw: ultima.hum_raw, ce_raw: ultima.ce_raw, temp_raw: ultima.temp_raw,
     hum: ultima.hum, ce: ultima.ce, temp: ultima.temp, n_lecturas: ultima.n, como: how, instrumento: inst?.nombre || "?", min_riego: mr, riego_id: RIEGO?.id || null, fuente_riego: RIEGO ? RIEGO.origen : null, medido_en: new Date().toISOString() });
-  saving = m; buf = []; $("bSave").hidden = true; $("savedTxt").textContent = `Guardado ${p.codigo} a ${DEP[dep]} cm`; $("saved").classList.add("on"); $("st").textContent = "Medición guardada en el teléfono";
+  saving = m; refGuardada = { ...ultima }; buf = []; $("bSave").hidden = true; $("savedTxt").textContent = `Guardado ${p.codigo} a ${DEP[dep]} cm`; $("saved").classList.add("on"); $("st").textContent = "Medición guardada en el teléfono";
   const idx = cur; clearTimeout(undoT); undoT = setTimeout(async () => { $("saved").classList.remove("on"); saving = null; MED = await A.mediciones(ORG, hoy());
     if (cur !== idx) { pintarDep(); pintarTabla(); return; } // el usuario ya eligió otro punto
     const h = hechas(p.id); const nd = DEP.findIndex((d) => !h.includes(d));

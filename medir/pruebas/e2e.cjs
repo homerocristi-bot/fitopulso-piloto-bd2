@@ -9,6 +9,10 @@ const ok = []; const fallo = []; const c = (n, v) => (v ? ok : fallo).push(n);
   await pg.goto(U); await pg.fill("#eCorreo", "ana.prueba@fitopulso.test"); await pg.fill("#eClave", "x"); await pg.click("button[type=submit]");
   await pg.waitForSelector("#vMed:not([hidden])"); c("asesor entra a Medir", true);
   c("último riego del sensor visible", /hace .*2 h 40 min/.test(await pg.textContent("#riego")));
+  // sonda quieta (mismo lugar): guarda una profundidad y NO la siguiente hasta que haya un cambio real
+  const quieta = async (k) => { for (let i = 0; i < k; i++) { await pg.evaluate(() => window.__medir.lectura({ hum: 17.7, ce: 0.079, temp: 21.7, hum_raw: 177, ce_raw: 79, temp_raw: 217 })); await pg.waitForTimeout(150); } };
+  await quieta(8); await pg.waitForTimeout(3500); await quieta(20); await pg.waitForTimeout(3500);
+  c("sonda quieta no guarda la profundidad siguiente: " + (await E()).MED.length, (await E()).MED.length === 1);
   await pg.click("#bSim"); const t0 = Date.now(); let n = 0;
   while ((n = (await E()).MED.length) < 15 && Date.now() - t0 < 240000) await pg.waitForTimeout(1000);
   const s = await E(); c("15 mediciones (5 puntos × 3 profundidades) sin toques: " + n, n === 15);

@@ -35,3 +35,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 4px;b
 .rh{font-size:17px;margin:24px 0 6px;text-align:left}.rlist{list-style:none;padding:0;margin:0;text-align:left}.rlist li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.rlist .p{color:#b26a00;font-weight:700}.rlist .e{color:var(--leaf);font-weight:700}.rlist .x{color:var(--mut);text-decoration:line-through}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+select{display:block;width:100%;font-size:16px;padding:8px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+#selSec{font-size:20px;font-weight:800;margin-top:4px}
+.inl{display:inline;font-weight:400}
+.piloto.terreno{background:#2f6b3a;color:#fff}

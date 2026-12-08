@@ -1,6 +1,6 @@
 /* Service worker propio de /medir/: abre la app sin señal. */
-const VERSION = "medir-2026.12.08-1";
-const ARCHIVOS = ["./", "index.html", "medir.css", "app.js", "ble.js", "manifest.webmanifest", "../icons/icon-192.png", "../icons/icon-512.png", "../icons/maskable-512.png"];
+const VERSION = "medir-2026.12.09-1";
+const ARCHIVOS = ["./", "index.html", "medir.css", "app.js", "ble.js", "local/fp-local.js", "manifest.webmanifest", "../icons/icon-192.png", "../icons/icon-512.png", "../icons/maskable-512.png"];
 try { importScripts("ps/precache.js"); } catch (e) {}
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" }))))); });
 self.addEventListener("activate", (e) => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("medir-") && k !== VERSION) await caches.delete(k); await self.clients.claim(); })()); });

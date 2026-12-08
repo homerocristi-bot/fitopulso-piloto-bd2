@@ -1,8 +1,12 @@
 /* FitoPulso · Medir por puntos y Regué (piloto NG-FP-5, datos sintéticos). */
 import * as BLE from "./ble.js";
-const VERSION = "medir 2026.12.08-1";
-const PRUEBA = new URLSearchParams(location.search).has("prueba");
-const A = await import(PRUEBA ? "./pruebas/fake-medir.js" : "./ps/fp-medir.js");
+const VERSION = "medir 2026.12.09-1";
+const Q = new URLSearchParams(location.search);
+const PRUEBA = Q.has("prueba");
+/* Modo terreno (NG-FP-7, transitorio): datos reales SOLO en el teléfono + respaldo en archivo; sin base alojada. Se recuerda en el teléfono. */
+try { if (Q.has("terreno")) localStorage.setItem("fp-medir-modo", '"terreno"'); if (Q.has("piloto")) localStorage.removeItem("fp-medir-modo"); } catch (e) {}
+const T = (() => { try { return localStorage.getItem("fp-medir-modo") === '"terreno"'; } catch (e) { return false; } })();
+const A = await import(T ? "./local/fp-local.js" : PRUEBA ? "./pruebas/fake-medir.js" : "./ps/fp-medir.js");
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (v, d) => (v == null ? "—" : Number(v).toFixed(d).replace(".", ","));
@@ -12,15 +16,18 @@ const DEP = [10, 20, 30];
 const pref = (k, d) => { try { const v = localStorage.getItem("fp-medir-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("fp-medir-" + k, JSON.stringify(v)); } catch (e) {} };
 $("ver").textContent = VERSION + (PRUEBA ? " · modo prueba" : "");
+if (T) { $("banda").innerHTML = 'TERRENO · datos reales solo en este teléfono · <span id="ver"></span>'; $("banda").classList.add("terreno"); $("ver").textContent = VERSION;
+  for (const id of ["bSim", "bRiego", "bResp", "selSec"]) $(id).hidden = id === "bSim" && !PRUEBA; $("titSec").hidden = true; $("ad").hidden = true; }
 if ("serviceWorker" in navigator && !PRUEBA) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 let ORG = null, ROL = null, SECTOR = pref("sector", null);
 let PTS = [], CAL = [], MED = [], RIEGO = null;
 let refGuardada = null, cur = -1, dep = 0, how = "ruta", buf = [], esperarCambio = false, ultima = null, saving = null, undoT = null, inst = null, auto = pref("auto", true);
 
-function vista(v) { for (const id of ["vEntrar", "vMed", "vReg"]) $(id).hidden = id !== v; }
+function vista(v) { for (const id of ["vEntrar", "vTerr", "vMed", "vReg"]) $(id).hidden = id !== v; }
 async function inicio() {
   let s = null; try { s = await A.sesion(); } catch (e) {}
+  if (!s && T) { vista("vTerr"); return; }
   if (!s) { vista("vEntrar"); return; }
   $("st").textContent = "Cargando datos…";
   let m = await A.membresia(); if (!m) { await A.esperarDatos(15000); m = await A.membresia(); }
@@ -40,17 +47,21 @@ $("fEntrar").onsubmit = async (e) => {
 for (const b of ["bSalir", "bSalir2"]) $(b).onclick = async (e) => { e.preventDefault(); if (inst) inst.cerrar(); await A.salir(); location.reload(); };
 
 const hoy = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
+let SECS = [], FICHA = null;
 async function cargar() {
   if (ROL === "regador") return pintarRegador();
   [PTS, CAL, MED] = await Promise.all([A.puntos(ORG), A.calibraciones(ORG), A.mediciones(ORG, hoy())]);
-  const sectores = [...new Set(PTS.map((p) => p.sector))];
+  const sectores = T ? (SECS = await A.sectores()).map((x) => x.id) : [...new Set(PTS.map((p) => p.sector))];
   if (!SECTOR || !sectores.includes(SECTOR)) SECTOR = sectores[0] || "S4";
   RIEGO = await A.ultimoRiego(ORG, SECTOR);
   PTS = PTS.filter((p) => p.sector === SECTOR);
-  $("titSec").textContent = "Sector " + SECTOR; $("sub").textContent = `${ORG} · ${PTS.filter((p) => !p.libre).length} puntos fijos`;
+  if (T) { FICHA = FICHA || (await A.ficha());
+    $("selSec").innerHTML = SECS.map((x) => `<option value="${esc(x.id)}"${x.id === SECTOR ? " selected" : ""}>Sector ${esc(x.codigo)}</option>`).join("");
+    $("sub").textContent = `${FICHA.predio.nombre} · ${PTS.length} punto${PTS.length === 1 ? "" : "s"} fijo${PTS.length === 1 ? "" : "s"}`; }
+  else { $("titSec").textContent = "Sector " + SECTOR; $("sub").textContent = `${ORG} · ${PTS.filter((p) => !p.libre).length} puntos fijos`; }
   if (cur < 0 || !PTS[cur]) { const i = siguiente(); if (i >= 0) mostrar(i, "Sugerido: siguiente en el recorrido", "ruta"); else fin(); }
   else pintarDep();
-  pintarRiego(); pintarTabla();
+  pintarRiego(); pintarTabla(); if (T) { pintarSync(); sugerirCercano(); }
 }
 const hechas = (id) => DEP.filter((d) => MED.some((m) => m.punto_id === id && m.prof === d));
 const completo = (id) => hechas(id).length === 3;
@@ -59,10 +70,11 @@ function mostrar(i, por, como) {
   if (saving) { $("saved").classList.remove("on"); saving = null; }
   cur = i; how = como; buf = []; esperarCambio = false; const p = PTS[i];
   const h = hechas(p.id); dep = Math.max(0, DEP.findIndex((d) => !h.includes(d)));
-  $("code").textContent = p.codigo; $("where").textContent = p.libre ? "Medición libre · posición del GPS" : `Nave ${p.nave} · línea ${p.linea} · poste ${p.poste}`;
+  $("code").textContent = p.codigo; $("where").textContent = T ? (p.ref || "Sin referencia física") + (p.precision_m != null ? ` · GPS ±${Math.round(p.precision_m)} m` : " · sin GPS") : p.libre ? "Medición libre · posición del GPS" : `Nave ${p.nave} · línea ${p.linea} · poste ${p.poste}`;
   $("why").textContent = por; pintarDep(); limpiarLectura();
 }
-function fin() { cur = -1; $("code").textContent = "Listo"; $("where").textContent = "Todos los puntos del sector medidos hoy"; $("why").textContent = "Puede elegir otro punto o crear uno libre"; $("dep").innerHTML = ""; limpiarLectura(); $("st").textContent = "Recorrido completo"; $("cal").textContent = ""; $("adl").textContent = "Agua disponible"; }
+function fin() { if (T && !PTS.length) { cur = -1; $("code").textContent = "Sin puntos"; $("where").textContent = "Este sector aún no tiene puntos fijos"; $("why").textContent = "Amarre la etiqueta y toque «Nuevo punto aquí»"; $("dep").innerHTML = ""; limpiarLectura(); $("st").textContent = ""; return; }
+  cur = -1; $("code").textContent = "Listo"; $("where").textContent = "Todos los puntos del sector medidos hoy"; $("why").textContent = "Puede elegir otro punto o crear uno libre"; $("dep").innerHTML = ""; limpiarLectura(); $("st").textContent = "Recorrido completo"; $("cal").textContent = ""; $("adl").textContent = "Agua disponible"; }
 function pintarDep() { const p = PTS[cur]; if (!p) return; const h = hechas(p.id); $("dep").innerHTML = "Profundidad " + DEP.map((d, i) => `<span class="${i === dep ? "on" : h.includes(d) ? "ok" : ""}">${d} cm</span>`).join(""); }
 function limpiarLectura() { for (const k of ["ce", "hu", "te"]) $(k).textContent = "—"; $("bar").style.width = "0"; $("bSave").hidden = true; pintarAgua(null); if (cur >= 0) $("st").textContent = inst ? `Clave la sonda a ${DEP[dep]} cm` : "Conecte FitoPocket para medir"; }
 
@@ -70,7 +82,7 @@ function limpiarLectura() { for (const k of ["ce", "hu", "te"]) $(k).textContent
 function calib(pid, prof) { const c = CAL.filter((x) => x.punto_id === pid && x.prof === prof); return c[c.length - 1] || null; }
 function agua(h, c) {
   if (!c) return null; const v = Math.round((100 * (h - c.ur)) / (c.cc - c.ur));
-  if (h >= c.cc + (c.sat - c.cc) / 2) return { v, cls: "z", txt: "Exceso de agua" };
+  if (T) return null; if (h >= c.cc + (c.sat - c.cc) / 2) return { v, cls: "z", txt: "Exceso de agua" };
   if (v >= 40) return { v, cls: "v", txt: "Bien" }; if (v >= 10) return { v, cls: "a", txt: "Regar pronto" }; return { v, cls: "r", txt: "Estrés: regar ya" };
 }
 function pintarAgua(h) {
@@ -91,6 +103,9 @@ function pintarTabla() {
   $("vacio").hidden = filas.length > 0;
 }
 async function pintarSync() {
+  if (T) { try { const e = await A.estado(); const per = await A.persistente();
+    $("sync").innerHTML = `En este teléfono: ${e.registros} registros · ${e.ultimoRespaldo ? "último respaldo " + esc(new Date(e.ultimoRespaldo).toLocaleString("es-CL", { hourCycle: "h23" })) : "<b>sin respaldo</b>"}${e.sinRespaldo ? ` · <b>${e.sinRespaldo} sin respaldar</b>` : ""} · guardado permanente: ${per ? "sí" : "no concedido"}`;
+    $("respTxt").textContent = `${e.registros} registros en el teléfono; ${e.sinRespaldo} todavía no están en un respaldo.`; } catch (e) {} return; }
   try { const e = await A.estado(); const t = `${e.conectado ? "Conectado al servidor" : "Sin conexión al servidor"} · ${e.porSubir ? e.porSubir + " por enviar" : "todo enviado"}${e.rechazos?.length ? " · " + e.rechazos.length + " rechazo(s)" : ""}`;
     $("sync").textContent = t; $("sync2").textContent = t; if (ROL === "regador") pintarRegador(); } catch (e) {}
 }
@@ -98,7 +113,7 @@ async function pintarSync() {
 /* ---- instrumento ---- */
 function estadoInst(s) { const ok = s === "conectado"; $("inst").classList.toggle("ok", ok);
   $("instTxt").textContent = { conectado: `${inst?.nombre || "FitoPocket"} conectado`, conectando: "Conectando…", reconectando: "Se perdió la señal Bluetooth; reconectando…", desconectado: "FitoPocket desconectado" }[s] || s;
-  $("bBle").hidden = ok; $("bSim").hidden = ok; if (s === "desconectado") inst = null; limpiarLectura(); }
+  $("bBle").hidden = ok; $("bSim").hidden = ok || (T && !PRUEBA); if (s === "desconectado") inst = null; limpiarLectura(); }
 $("bBle").onclick = async () => { try { inst = await BLE.conectar(lectura, estadoInst); } catch (e) { $("instTxt").innerHTML = '<span class="err">' + esc(e.message || e) + "</span>"; } };
 $("bSim").onclick = () => { inst = BLE.simular(lectura, estadoInst, objetivoSim); $("bSacar").hidden = false; };
 let fueraSim = false; $("bSacar").onclick = () => { fueraSim = !fueraSim; inst?.sacar?.(fueraSim); $("bSacar").textContent = fueraSim ? "Simular: clavar sonda" : "Simular: sacar sonda"; };
@@ -126,7 +141,7 @@ function lectura(r) {
 }
 async function guardar() {
   const p = PTS[cur]; if (!p || !ultima) return; const mr = minRiego();
-  const m = await A.guardarMedicion(ORG, { punto_id: p.id, sector: SECTOR, prof: DEP[dep], hum_raw: ultima.hum_raw, ce_raw: ultima.ce_raw, temp_raw: ultima.temp_raw,
+  const m = await A.guardarMedicion(ORG, { codigo: p.codigo, punto_id: p.id, sector: SECTOR, prof: DEP[dep], hum_raw: ultima.hum_raw, ce_raw: ultima.ce_raw, temp_raw: ultima.temp_raw,
     hum: ultima.hum, ce: ultima.ce, temp: ultima.temp, n_lecturas: ultima.n, como: how, instrumento: inst?.nombre || "?", min_riego: mr, riego_id: RIEGO?.id || null, fuente_riego: RIEGO ? RIEGO.origen : null, medido_en: new Date().toISOString() });
   saving = m; refGuardada = { ...ultima }; buf = []; $("bSave").hidden = true; $("savedTxt").textContent = `Guardado ${p.codigo} a ${DEP[dep]} cm`; $("saved").classList.add("on"); $("st").textContent = "Medición guardada en el teléfono";
   const idx = cur; clearTimeout(undoT); undoT = setTimeout(async () => { $("saved").classList.remove("on"); saving = null; MED = await A.mediciones(ORG, hoy());
@@ -144,7 +159,7 @@ $("bList").onclick = () => { $("pl").innerHTML = PTS.map((p, i) => `<button data
 $("pl").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $("shList").classList.remove("on"); mostrar(+b.dataset.i, "Elegido de la lista", "lista"); };
 $("bNota").onclick = () => { $("shNota").classList.toggle("on"); $("tx").focus(); };
 $("bTx").onclick = async () => { const v = $("tx").value.trim(); const m = MED[MED.length - 1]; if (!v || !m) return; await A.nota(ORG, m.id, v); $("tx").value = ""; $("shNota").classList.remove("on"); MED = await A.mediciones(ORG, hoy()); pintarTabla(); };
-$("bNew").onclick = async () => {
+$("bNew").onclick = async () => { if (T) return nuevoPuntoTerreno();
   const pos = await new Promise((res) => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition((p) => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 8000 }); });
   const k = PTS.filter((p) => p.libre).length + 1; const codigo = `${SECTOR}-L${k}-${Date.now().toString(36).slice(-3)}`;
   await A.crearPunto(ORG, { sector: SECTOR, codigo, libre: 1, lat: pos?.latitude ?? null, lon: pos?.longitude ?? null, precision_m: pos?.accuracy ?? null, orden: 999 });
@@ -162,6 +177,52 @@ $("bOops").onclick = async () => { if (ultRiego) await A.anular(ORG, "riegos", u
 async function pintarRegador() {
   const l = await A.misRiegos(ORG);
   $("rlist").innerHTML = l.map((r) => `<li class="${r.anulado ? "x" : ""}"><span>${esc(new Date(r.ts).toLocaleDateString("es-CL", { day: "numeric", month: "short" }))} · ${esc(hhmm(r.ts))}</span>${r.anulado ? "<span>borrado</span>" : r.pendiente ? '<span class="p">En el teléfono, por enviar</span>' : '<span class="e">Enviado</span>'}</li>`).join("") || "<li><span>Sin avisos todavía</span></li>";
+}
+/* ---- modo terreno: identidad, punto fijo, GPS complementario, riego anotado y respaldo ---- */
+const gps = (ms = 12000) => new Promise((res) => { if (!navigator.geolocation) return res(null); let mejor = null, fin = false;
+  const w = navigator.geolocation.watchPosition((p) => { if (!mejor || p.coords.accuracy < mejor.accuracy) mejor = p.coords; if (mejor.accuracy <= 5) listo(); }, () => listo(), { enableHighAccuracy: true, timeout: ms, maximumAge: 0 });
+  const listo = () => { if (fin) return; fin = true; navigator.geolocation.clearWatch(w); res(mejor); }; setTimeout(listo, ms); });
+const dist = (a, b) => { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+let POS = null;
+async function sugerirCercano() { if (!PTS.some((p) => p.lat != null)) return; const c = await gps(6000); if (!c) return; POS = { lat: c.latitude, lon: c.longitude, acc: c.accuracy };
+  const cand = PTS.filter((p) => p.lat != null && !completo(p.id)).map((p) => ({ p, d: dist(POS, p) })).sort((a, b) => a.d - b.d)[0];
+  if (!cand || cand.d > Math.max(25, 2 * POS.acc + (cand.p.precision_m || 0))) return;
+  const i = PTS.indexOf(cand.p); if (i === cur || saving || buf.length) return; mostrar(i, `Más cercano por GPS (${Math.round(cand.d)} m): confirme con la etiqueta`, "gps"); }
+let NGPS = null;
+async function nuevoPuntoTerreno() {
+  const sec = SECS.find((x) => x.id === SECTOR); const base = (sec?.codigo || "S").replace(/[^A-Za-z0-9]/g, "");
+  let k = PTS.length + 1; while (PTS.some((p) => p.codigo === `${base}-P${k}`)) k++;
+  $("nCod").value = `${base}-P${k}`; $("nRef").value = ""; $("nNota").value = ""; $("shNuevo").classList.add("on"); $("nGps").textContent = "Buscando GPS… (opcional, puede crear el punto igual)"; NGPS = null;
+  NGPS = await gps(15000); $("nGps").textContent = NGPS ? `GPS listo: ±${Math.round(NGPS.accuracy)} m (referencia complementaria)` : "Sin GPS: el punto se crea igual, identificado por su etiqueta";
+}
+if (T) {
+  $("selSec").onchange = async () => { SECTOR = $("selSec").value; setPref("sector", SECTOR); cur = -1; await cargar(); };
+  $("nOk").onclick = async () => { const codigo = $("nCod").value.trim(); if (!codigo) { $("nGps").textContent = "Escriba la etiqueta"; return; }
+    try { const r = await A.crearPunto(ORG, { sector: SECTOR, codigo, ref: $("nRef").value.trim(), nota: $("nNota").value.trim(), lat: NGPS?.latitude ?? null, lon: NGPS?.longitude ?? null, precision_m: NGPS?.accuracy ?? null });
+      $("shNuevo").classList.remove("on"); PTS = (await A.puntos(ORG)).filter((p) => p.sector === SECTOR); mostrar(PTS.findIndex((p) => p.id === r.id), "Punto nuevo", "nuevo"); pintarSync(); }
+    catch (e) { $("nGps").innerHTML = '<span class="err">' + esc(e.message || e) + "</span>"; } };
+  $("bRiego").onclick = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); $("rCuando").value = d.toISOString().slice(0, 16); $("shRiego").classList.toggle("on"); };
+  $("rOk").onclick = async () => { const v = $("rCuando").value; const t = v ? new Date(v).toISOString() : new Date().toISOString();
+    await A.guardarRiego(ORG, SECTOR, $("rQuien").value, t); $("shRiego").classList.remove("on"); RIEGO = await A.ultimoRiego(ORG, SECTOR); pintarRiego(); pintarSync(); };
+  $("bResp").onclick = () => { $("shResp").classList.toggle("on"); $("verTxt").textContent = ""; pintarSync(); };
+  $("bRespOk").onclick = async () => {
+    const p = await A.paquete(VERSION); const txt = JSON.stringify(p, null, 1); const f = FICHA?.predio?.codigo || "predio";
+    const nombre = `fitopocket_${f}_${p.creado_en.slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.json`;
+    const file = new File([txt], nombre, { type: "application/json" }); let ok = false;
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: nombre }); ok = true; } } catch (e) { if (e.name === "AbortError") { $("verTxt").textContent = "Respaldo cancelado"; return; } }
+    if (!ok) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = nombre; document.body.append(a); a.click(); a.remove(); }
+    await A.marcarRespaldo(p); window.__ultimoPaquete = txt;
+    $("verTxt").textContent = `Respaldo creado: ${nombre} (${p.resumen.hechos} hechos, ${p.resumen.lugares} lugares). Guárdelo en OneDrive › FitoPulso_respaldos_datos. Después verifíquelo aquí abajo.`; pintarSync(); };
+  $("bVer").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const v = await A.verificar(await f.text());
+    $("verTxt").innerHTML = v.ok ? `<span class="ok">Respaldo verificado: ${v.registros} registros íntegros${v.faltanDelTelefono ? `; ${v.faltanDelTelefono} registros nuevos del teléfono aún no están en este archivo` : ", idéntico al teléfono"}.</span>`
+      : `<span class="err">Respaldo con problemas: ${v.alterados.length} alterados, ${v.distintos} distintos al teléfono.</span>`; } catch (err) { $("verTxt").innerHTML = '<span class="err">' + esc(err.message || err) + "</span>"; } e.target.value = ""; };
+  $("tFicha").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const x = await A.cargarFicha(await f.text()); $("tFichaTxt").textContent = `Ficha cargada: ${x.predio.nombre}, ${x.sectores.length} sectores`; }
+    catch (err) { $("tFichaTxt").innerHTML = '<span class="err">' + esc(err.message || err) + "</span>"; } };
+  A.ficha().then((x) => { if (x) $("tFichaTxt").textContent = `Ficha cargada: ${x.predio.nombre}, ${x.sectores.length} sectores`; });
+  $("tEntrar").onclick = async () => { try { if (!(await A.ficha())) throw new Error("Cargue primero la ficha oficial del predio"); await A.entrar($("tNombre").value); await A.persistente(); await inicio(); }
+    catch (err) { $("tMsg").innerHTML = '<span class="err">' + esc(err.message || err) + "</span>"; } };
+  $("tRest0").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await A.restaurar(await f.text()); $("tMsg").innerHTML = `<span class="ok">Recuperados ${n} registros.</span>`; await inicio(); }
+    catch (err) { $("tMsg").innerHTML = '<span class="err">' + esc(err.message || err) + "</span>"; } };
 }
 window.__medir = { estado: () => ({ cur, dep, MED, RIEGO, ROL, auto }), lectura };
 inicio();

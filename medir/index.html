@@ -6,7 +6,7 @@
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="stylesheet" href="medir.css">
 </head><body>
-<div class="piloto">PILOTO · datos sintéticos · <span id="ver"></span></div>
+<div class="piloto" id="banda">PILOTO · datos sintéticos · <span id="ver"></span></div>
 
 <section id="vEntrar" hidden><main>
 <h1>Medir por puntos</h1><p class="mut">Entre con un usuario de prueba.</p>
@@ -15,8 +15,18 @@
 <button class="pri" type="submit">Entrar</button><p id="eMsg" class="msg"></p></form>
 </main></section>
 
+<section id="vTerr" hidden><main>
+<h1>Medir en terreno</h1><p class="mut">Los datos quedan solo en este teléfono y se respaldan en un archivo. No se suben a ninguna base.</p>
+<label>Responsable (nombre y apellido)<input id="tNombre" autocomplete="name"></label>
+<label>Ficha oficial del predio<input id="tFicha" type="file" accept=".json,application/json"></label>
+<p class="mut" id="tFichaTxt"></p>
+<button class="pri ancho" id="tEntrar">Empezar</button>
+<p class="mut">¿Cambió de teléfono? <label class="inl">Recuperar un respaldo<input id="tRest0" type="file" accept=".json,application/json"></label></p>
+<p id="tMsg" class="msg"></p>
+</main></section>
+
 <section id="vMed" hidden><main>
-<div class="top"><div><h1 id="titSec">Sector</h1><small id="sub"></small></div><button id="bMode" title="Cambiar modo de guardado">Auto</button></div>
+<div class="top"><div><h1 id="titSec">Sector</h1><select id="selSec" hidden aria-label="Sector"></select><small id="sub"></small></div><button id="bMode" title="Cambiar modo de guardado">Auto</button></div>
 <div class="inst" id="inst"><span id="instTxt">FitoPocket sin conectar</span><span class="btns"><button id="bBle" class="pri">Conectar FitoPocket</button><button id="bSim">Sonda simulada</button></span></div>
 <div class="tag" aria-live="polite"><div class="code" id="code">—</div><div class="where" id="where"></div><div class="why" id="why"></div><div class="dep" id="dep"></div></div>
 <div class="riego" id="riego"></div>
@@ -25,7 +35,19 @@
 <div class="st" id="st">Conecte FitoPocket para empezar</div><div class="bar"><i id="bar"></i></div>
 <button class="pri ancho" id="bSave" hidden>Guardar en este punto</button>
 <div class="saved" id="saved"><span id="savedTxt">Guardado</span><button id="bUndo">Deshacer</button></div>
-<div class="acts"><button id="bList">Otro punto</button><button id="bNota">Nota</button><button id="bNew">Nuevo punto aquí</button><button id="bSacar" hidden>Simular: sacar sonda</button></div>
+<div class="acts"><button id="bList">Otro punto</button><button id="bNota">Nota</button><button id="bNew">Nuevo punto aquí</button><button id="bSacar" hidden>Simular: sacar sonda</button><button id="bRiego" hidden>Anotar riego</button><button id="bResp" hidden>Respaldar</button></div>
+<div class="sheet" id="shNuevo"><h2>Nuevo punto fijo</h2>
+<label>Etiqueta (lo escrito en la placa)<input id="nCod"></label>
+<label>Referencia física (opcional)<input id="nRef" placeholder="p. ej. poste esquina norte, cabezal 2"></label>
+<label>Nota (opcional)<input id="nNota"></label>
+<p class="mut" id="nGps">Buscando GPS…</p><button class="pri ancho" id="nOk">Crear punto</button></div>
+<div class="sheet" id="shRiego"><h2>Último riego de este sector</h2>
+<label>¿Cuándo fue?<input id="rCuando" type="datetime-local"></label>
+<label>¿Quién lo informó?<select id="rQuien"><option>regador</option><option>encargado</option><option>lo vi yo</option><option>programador de riego</option></select></label>
+<button class="pri ancho" id="rOk">Anotar riego</button></div>
+<div class="sheet" id="shResp"><h2>Respaldo</h2><p class="mut" id="respTxt"></p>
+<button class="pri ancho" id="bRespOk">Guardar respaldo (compartir a OneDrive)</button>
+<label class="ancho">Verificar un respaldo<input id="bVer" type="file" accept=".json,application/json"></label><p id="verTxt" class="msg"></p></div>
 <div class="sheet" id="shList"><h2>Puntos del sector</h2><div class="pl" id="pl"></div></div>
 <div class="sheet" id="shNota"><h2>Nota para la última medición</h2><textarea id="tx" rows="2" placeholder="Toque el micrófono del teclado y hable"></textarea><button id="bTx">Agregar nota</button></div>
 <div class="hist"><h2>Mediciones de hoy</h2>

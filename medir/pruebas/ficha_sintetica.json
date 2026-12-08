@@ -1,0 +1,27 @@
+{
+ "formato": "fitopulso_ficha_predio_v1",
+ "empresa": {
+  "id": "emp_00000000-0000-4000-8000-00000000e001",
+  "codigo": "EMP-SINT",
+  "nombre": "Empresa sintética"
+ },
+ "predio": {
+  "id": "pred_00000000-0000-4000-8000-00000000p001",
+  "codigo": "PSINT",
+  "nombre": "Predio sintético"
+ },
+ "sectores": [
+  {
+   "id": "sec_00000000-0000-4000-8000-000000000s01",
+   "codigo": "S.1",
+   "nombre": "Sector 1"
+  },
+  {
+   "id": "sec_00000000-0000-4000-8000-000000000s02",
+   "codigo": "S.2",
+   "nombre": "Sector 2"
+  }
+ ],
+ "fuente": "prueba sintética",
+ "sha256": "33ccf602e69298fd94ab9c8d619d86703d50f88c63e96800b378037531cd7791"
+}

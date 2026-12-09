@@ -63,6 +63,12 @@ const ok = [], fallo = []; const c = (n, v) => (v ? ok : fallo).push(n);
   const [dl2] = await Promise.all([o.pg.waitForEvent("download"), (async () => { await o.pg.click("#bResp"); await o.pg.click("#bRespOk"); })()]);
   const f2 = path.join(OUT, "recuperado.json"); await dl2.saveAs(f2); const P2 = JSON.parse(fs.readFileSync(f2, "utf8"));
   c("lo recuperado es idéntico registro a registro (mismo SHA-256 de contenido)", P2.sha256_contenido === P.sha256_contenido);
+  // prueba en casa (?prueba): base aparte, no toca los datos reales
+  const q = await mk(); await q.pg.goto(U + "?terreno&prueba"); await q.pg.waitForSelector("#vTerr:not([hidden])");
+  c("?prueba abre una base aparte (vacía) y lo dice en la banda", (await q.pg.textContent("#banda")).includes("PRUEBA"));
+  await q.pg.setInputFiles("#tFicha", FICHA); await q.pg.waitForTimeout(500); await q.pg.fill("#tNombre", "Prueba Casa"); await q.pg.click("#tEntrar"); await q.pg.waitForSelector("#vMed:not([hidden])");
+  c("en prueba aparece la sonda simulada", !(await q.pg.$eval("#bSim", (x) => x.hidden)));
+  await q.pg.goto(U + "?terreno"); await q.pg.waitForSelector("#vTerr:not([hidden])"); c("la base real sigue sin ficha tras la prueba", true);
   await pg.screenshot({ path: path.join(OUT, "terreno.png"), fullPage: true });
   c("sin errores de página: " + errs.concat(o.errs).join(" | "), errs.length + o.errs.length === 0);
   for (const x of ok) console.log("OK   ", x); for (const x of fallo) console.log("FALLO", x);

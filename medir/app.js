@@ -1,6 +1,6 @@
 /* FitoPulso · Medir por puntos y Regué (piloto NG-FP-5, datos sintéticos). */
 import * as BLE from "./ble.js";
-const VERSION = "medir 2026.12.09-1";
+const VERSION = "medir 2026.12.09-2";
 const Q = new URLSearchParams(location.search);
 const PRUEBA = Q.has("prueba");
 /* Modo terreno (NG-FP-7, transitorio): datos reales SOLO en el teléfono + respaldo en archivo; sin base alojada. Se recuerda en el teléfono. */
@@ -16,7 +16,7 @@ const DEP = [10, 20, 30];
 const pref = (k, d) => { try { const v = localStorage.getItem("fp-medir-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("fp-medir-" + k, JSON.stringify(v)); } catch (e) {} };
 $("ver").textContent = VERSION + (PRUEBA ? " · modo prueba" : "");
-if (T) { $("banda").innerHTML = 'TERRENO · datos reales solo en este teléfono · <span id="ver"></span>'; $("banda").classList.add("terreno"); $("ver").textContent = VERSION;
+if (T) { $("banda").innerHTML = PRUEBA ? 'TERRENO · PRUEBA (base aparte, no son datos reales) · <span id="ver"></span>' : 'TERRENO · datos reales solo en este teléfono · <span id="ver"></span>'; $("banda").classList.add("terreno"); $("ver").textContent = VERSION;
   for (const id of ["bSim", "bRiego", "bResp", "selSec"]) $(id).hidden = id === "bSim" && !PRUEBA; $("titSec").hidden = true; $("ad").hidden = true; }
 if ("serviceWorker" in navigator && !PRUEBA) navigator.serviceWorker.register("sw.js").catch(() => {});
 

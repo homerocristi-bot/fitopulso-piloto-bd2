@@ -1,5 +1,5 @@
 /* Service worker propio de /medir/: abre la app sin señal. */
-const VERSION = "medir-2026.12.09-1";
+const VERSION = "medir-2026.12.09-2";
 const ARCHIVOS = ["./", "index.html", "medir.css", "app.js", "ble.js", "local/fp-local.js", "manifest.webmanifest", "../icons/icon-192.png", "../icons/icon-512.png", "../icons/maskable-512.png"];
 try { importScripts("ps/precache.js"); } catch (e) {}
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" }))))); });

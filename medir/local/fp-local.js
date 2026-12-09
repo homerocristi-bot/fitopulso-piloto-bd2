@@ -2,7 +2,8 @@
    y se respalda como paquete JSON (formato fitopulso_ng_paquete_v1) compatible con el núcleo ng (lugares, recursos, hechos, vínculos).
    Solución TRANSITORIA autorizada por el Director (08-12-2026): nada se sube a la base alojada; el paquete se incorpora después tal cual.
    Reglas: solo agregar (add, nunca put/delete); corregir = hecho de anulación; cada registro lleva su SHA-256. */
-const DBN = "fp-terreno", VER = 1;
+/* ?prueba usa otra base del teléfono: una prueba en casa nunca se mezcla con los datos reales del predio */
+const DBN = new URLSearchParams(location.search).has("prueba") ? "fp-terreno-prueba" : "fp-terreno", VER = 1;
 let db = null;
 function abrir() {
   if (db) return Promise.resolve(db);

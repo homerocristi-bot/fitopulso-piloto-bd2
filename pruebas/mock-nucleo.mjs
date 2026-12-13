@@ -6,11 +6,17 @@ const PG = process.argv[2] || "5499", PORT = +(process.argv[3] || 8092);
 const USUARIOS = { "u-ana-0001": "u-ase", "u-beto-001": "u-nadie", "u-tito-001": "u-enc" }; // usuarios del servidor simulado → personas del núcleo local
 const FN = { app_predios: [], app_inicio: ["p_predio"], app_ficha: ["p_lugar"], app_linea: ["p_lugar", "p_limite"], app_buscar: ["p_q", "p_predio", "p_tipo", "p_desde", "p_hasta", "p_limite"] };
 const require_log = (sql, e) => { import("node:fs").then((fs) => fs.appendFileSync("/tmp/mock-nucleo.log", sql + "\n-- " + (e.stack || e) + "\n")); };
+const CAMBIADA = new Set();
 const ESCALAR = new Set(["app_inicio", "app_ficha"]);
 const lit = (v) => (v === null || v === undefined ? "null" : "'" + String(v).replace(/'/g, "''") + "'");
 const send = (res, c, o) => { res.writeHead(c, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }); res.end(JSON.stringify(o)); };
 http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
+  if (req.url === "/auth/v1/user") { // usuario actual; tito simula una cuenta creada con contraseña temporal
+    const uid = (req.headers.authorization || "").replace(/^Bearer /, ""); if (!USUARIOS[uid]) return send(res, 401, { msg: "JWT inválido" });
+    if (req.method === "PUT") { CAMBIADA.add(uid); return send(res, 200, { id: uid }); }
+    return send(res, 200, { id: uid, user_metadata: { cambiar_clave: uid === "u-tito-001" && !CAMBIADA.has(uid) } });
+  }
   const m = req.url.match(/^\/rest\/v1\/rpc\/(\w+)$/); if (!m || !FN[m[1]]) return send(res, 404, { message: "no existe" });
   const persona = USUARIOS[(req.headers.authorization || "").replace(/^Bearer /, "")]; if (!persona) return send(res, 401, { message: "JWT inválido" });
   const body = await new Promise((r) => { const b = []; req.on("data", (c) => b.push(c)); req.on("end", () => r(JSON.parse(Buffer.concat(b).toString() || "{}"))); });

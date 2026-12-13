@@ -87,3 +87,4 @@ table.libro th{background:#eef5ef}
 .tabs button[aria-selected=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
 #secCentral h3{font-size:16px;margin:6px 0 0}
 #secCentral input[type=date]{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#secCentral input[type=password],#srvBox input[type=email],#srvBox input[type=password]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}

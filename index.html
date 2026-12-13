@@ -33,6 +33,14 @@
       <button role="tab" data-t="ficha" aria-selected="false">Ficha</button>
     </div>
     <p class="note" id="ceEstado" role="status"></p>
+    <div class="warnbox" id="ceClave" hidden>
+      <b>Primera entrada: elige tu contraseña</b>
+      <span class="note">Entraste con una contraseña temporal. Escribe una nueva que solo tú conozcas (mínimo 10 caracteres).</span>
+      <input type="password" id="ceClave1" autocomplete="new-password" placeholder="Nueva contraseña" aria-label="Nueva contraseña">
+      <input type="password" id="ceClave2" autocomplete="new-password" placeholder="Repite la contraseña" aria-label="Repite la contraseña">
+      <div class="row"><button class="b p" id="ceClaveOk">Guardar mi contraseña</button></div>
+      <span class="note" id="ceClaveMsg" role="status"></span>
+    </div>
     <div id="ce-inicio"><div id="ceInicio" class="lista"></div></div>
     <div id="ce-buscar" hidden>
       <div class="row"><input type="text" id="bqTexto" placeholder="Ej.: polilla S7" aria-label="Buscar" style="flex:1"><button class="b p" id="bqIr">Buscar</button></div>
@@ -117,9 +125,9 @@
     <div id="respMsg" class="note" role="status" aria-live="polite"></div>
     <details class="more" id="srvBox" open>
       <summary>Servidor de sincronización (piloto Supabase + PowerSync)</summary>
-      <label for="psCorreo">Usuario de prueba</label>
+      <label for="psCorreo">Usuario (correo)</label>
       <input type="email" id="psCorreo" placeholder="ana.prueba@fitopulso.test" autocomplete="username">
-      <label for="psClave">Contraseña de prueba</label>
+      <label for="psClave">Contraseña</label>
       <input type="password" id="psClave" autocomplete="current-password">
       <div class="row"><button class="b p" id="psEntrar">Entrar</button><button class="b" id="psDiag">Diagnóstico PowerSync</button></div>
       <pre id="psDiagOut" class="note mono" style="white-space:pre-wrap;font-size:11px" hidden></pre>

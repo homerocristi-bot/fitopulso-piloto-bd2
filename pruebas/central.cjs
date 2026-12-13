@@ -57,5 +57,12 @@ const texto = (p, s) => p.textContent(s);
   // El resto de la app sigue funcionando: guardar una captura de prueba
   await A.p.fill("#texto", "Sector 1 desbrote pendiente"); await A.p.click("#guardar");
   ok(await A.p.waitForFunction(() => /Guardado/.test(document.getElementById("msg").textContent), null, { timeout: 8000 }).then(() => true).catch(() => false), "20 la captura existente sigue funcionando");
+  ok(await A.p.$eval("#ceClave", (x) => x.hidden), "21 cuenta normal: no pide cambiar contraseña");
+  const C = await equipo(b); await entrar(C.p, "tito"); await sleep(800);
+  ok(!(await C.p.$eval("#ceClave", (x) => x.hidden)), "22 cuenta con contraseña temporal: pide elegir una propia");
+  await C.p.fill("#ceClave1", "corta"); await C.p.fill("#ceClave2", "corta"); await C.p.click("#ceClaveOk");
+  ok(/10 caracteres/.test(await texto(C.p, "#ceClaveMsg")), "23 exige al menos 10 caracteres");
+  await C.p.fill("#ceClave1", "una-clave-larga-1"); await C.p.fill("#ceClave2", "una-clave-larga-1"); await C.p.click("#ceClaveOk"); await sleep(500);
+  ok(await C.p.$eval("#ceClave", (x) => x.hidden) && /Contraseña guardada/.test(await texto(C.p, "#ceEstado")), "24 guarda la contraseña y ya no la vuelve a pedir");
   await b.close(); console.log(`\n${n - f}/${n} comprobaciones`); process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

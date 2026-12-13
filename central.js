@@ -144,8 +144,27 @@
     } catch (e) { falla(el, e); }
   }
 
+  /* ---- primera entrada con contraseña temporal: la persona elige la suya (GoTrue /auth/v1/user) ---- */
+  async function claveTemporal() {
+    const token = await FPSync.tokenPS(); if (!token) return;
+    const r = await fetch(API + "/auth/v1/user", { headers: { apikey: CLAVE, authorization: "Bearer " + token } }); if (!r.ok) return;
+    const u = await r.json(); const box = $("ceClave");
+    if (!(u.user_metadata && u.user_metadata.cambiar_clave)) { box.hidden = true; return; }
+    box.hidden = false;
+    $("ceClaveOk").onclick = async () => {
+      const a = $("ceClave1").value, b = $("ceClave2").value, m = $("ceClaveMsg");
+      if (a.length < 10) { m.textContent = "Usa al menos 10 caracteres."; return; }
+      if (a !== b) { m.textContent = "Las dos contraseñas no son iguales."; return; }
+      const t = await FPSync.tokenPS();
+      const x = await fetch(API + "/auth/v1/user", { method: "PUT", headers: { apikey: CLAVE, authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ password: a, data: { cambiar_clave: false } }) });
+      if (!x.ok) { const e = await x.json().catch(() => ({})); m.textContent = "No se pudo cambiar: " + (e.msg || e.message || x.status); return; }
+      $("ceClave1").value = $("ceClave2").value = ""; m.textContent = ""; box.hidden = true; $("ceEstado").textContent = "Contraseña guardada. Desde ahora entra con la tuya.";
+    };
+  }
+
   /* ---- arranque ---- */
   async function refrescar() {
+    claveTemporal().catch(() => {});
     try { await cargarPredios(); } catch (e) { $("ceEstado").innerHTML = `<span class="err">${esc(e.message || e)}</span>`; return; }
     $("ceEstado").textContent = predios.length ? "" : "Tu usuario no tiene predios con acceso en el núcleo.";
     mostrar(pestana);

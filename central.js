@@ -2,7 +2,7 @@
    Solo LEE el núcleo con las funciones public.app_* (RLS de ng con los permisos de quien entra). No escribe en la base.
    Sin señal muestra la última consulta guardada en este teléfono, con su hora. */
 (function () {
-  const VERSION = "central 2026.12.13-1";
+  const VERSION = "central 2026.12.13-2";
   const API = localStorage.getItem("fp-central-api") || "https://oswkboslwmbacaolpool.supabase.co";
   const CLAVE = "sb_publishable_nekb_G_-x08MnZHnFzXUhA_denThNMD"; // clave publicable del proyecto piloto (no secreta)
   const $ = (id) => document.getElementById(id);
@@ -162,9 +162,50 @@
     };
   }
 
+  /* ---- contraseña por enlace de recuperación al correo (sin contraseñas en ningún chat) ----
+     1) «Crear o cambiar mi contraseña por correo» pide a GoTrue /recover un enlace que vuelve a esta misma página.
+     2) Al volver, la página trae en el # un acceso de un solo uso (type=recovery): se pide la contraseña nueva y se guarda. */
+  const AQUI = location.origin + location.pathname;
+  async function pedirEnlace() {
+    const m = $("psMsg"), correo = ($("psCorreo").value || "").trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { m.innerHTML = '<span class="err">Escribe tu correo arriba, en «Usuario (correo)», y vuelve a tocar el botón.</span>'; $("psCorreo").focus(); return; }
+    m.textContent = "Enviando…";
+    try {
+      const r = await fetch(API + "/auth/v1/recover?redirect_to=" + encodeURIComponent(AQUI), { method: "POST", headers: { apikey: CLAVE, "content-type": "application/json" }, body: JSON.stringify({ email: correo }) });
+      if (r.status === 429) { m.innerHTML = '<span class="err">Ya se pidió un enlace hace poco. Espera unos minutos y revisa tu correo (también «Spam»).</span>'; return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); m.innerHTML = '<span class="err">No se pudo enviar: ' + esc(e.msg || e.message || e.error_description || r.status) + "</span>"; return; }
+      m.textContent = "Listo. Te llegará un correo de Supabase. Ábrelo en este mismo teléfono y toca el enlace: volverás aquí para escribir tu contraseña.";
+    } catch (e) { m.innerHTML = '<span class="err">Sin conexión. Inténtalo con señal.</span>'; }
+  }
+  function enlaceRecuperacion() {
+    const h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+    if (!h.get("access_token") && !h.get("error")) return false;
+    history.replaceState(null, "", AQUI + location.search);
+    const box = $("ceClave");
+    if (h.get("error")) { $("ceEstado").innerHTML = '<span class="err">El enlace del correo no sirvió (' + esc(h.get("error_description") || h.get("error")) + '). Pide uno nuevo con «Crear o cambiar mi contraseña por correo» en la sección 4.</span>'; return true; }
+    if (h.get("type") !== "recovery") return false;
+    const t = h.get("access_token");
+    box.hidden = false; $("ceClaveTit").textContent = "Escribe tu contraseña nueva";
+    $("ceClaveTxt").textContent = "Llegaste desde el enlace de tu correo. Escribe una contraseña que solo tú conozcas (mínimo 10 caracteres). Después entra con tu correo y esa contraseña en la sección 4.";
+    box.scrollIntoView({ block: "center" });
+    $("ceClaveOk").onclick = async () => {
+      const a = $("ceClave1").value, b = $("ceClave2").value, m = $("ceClaveMsg");
+      if (a.length < 10) { m.textContent = "Usa al menos 10 caracteres."; return; }
+      if (a !== b) { m.textContent = "Las dos contraseñas no son iguales."; return; }
+      const x = await fetch(API + "/auth/v1/user", { method: "PUT", headers: { apikey: CLAVE, authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ password: a, data: { cambiar_clave: false } }) }).catch(() => null);
+      if (!x || !x.ok) { const e = x ? await x.json().catch(() => ({})) : {}; m.textContent = "No se pudo guardar: " + (e.msg || e.message || (x ? x.status : "sin conexión")) + ". Si el enlace es antiguo, pide uno nuevo."; return; }
+      $("ceClave1").value = $("ceClave2").value = ""; m.textContent = ""; box.hidden = true;
+      $("ceEstado").textContent = "Contraseña guardada. Ahora entra con tu correo y tu contraseña en la sección 4.";
+      const d = $("srvBox"); if (d) { d.open = true; d.scrollIntoView({ block: "center" }); }
+    };
+    return true;
+  }
+  const recuperando = enlaceRecuperacion();
+  if ($("psOlvido")) $("psOlvido").onclick = pedirEnlace;
+
   /* ---- arranque ---- */
   async function refrescar() {
-    claveTemporal().catch(() => {});
+    if (!recuperando) claveTemporal().catch(() => {});
     try { await cargarPredios(); } catch (e) { $("ceEstado").innerHTML = `<span class="err">${esc(e.message || e)}</span>`; return; }
     $("ceEstado").textContent = predios.length ? "" : "Tu usuario no tiene predios con acceso en el núcleo.";
     mostrar(pestana);
@@ -174,5 +215,5 @@
   $("bqIr").onclick = buscar; $("bqTexto").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
   $("ceRefrescar").onclick = refrescar;
   window.__central = { VERSION, refrescar, rpc, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
-  setTimeout(refrescar, 600);
+  if (!recuperando) setTimeout(refrescar, 600); // al volver del enlace del correo no se tapa el aviso
 })();

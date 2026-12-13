@@ -1,7 +1,7 @@
 /* Piloto BD-2: inicio de sesión de prueba, sincronización periódica, equipo compartido, revocación y registro de eventos.
    Archivo propio de la copia de prueba; la app publicada no lo tiene. */
 (function () {
-  const VERSION_PILOTO = "piloto 2026.12.13-1";
+  const VERSION_PILOTO = "piloto 2026.12.13-2";
   const $ = (id) => document.getElementById(id);
   const fp = () => window.__fp; const getAj = (k, d) => fp().getAj(k, d), setAj = (k, v) => fp().setAj(k, v), autoSync = () => fp().autoSync();
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

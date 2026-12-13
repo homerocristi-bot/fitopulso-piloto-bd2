@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.13-1</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.13-2</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -34,8 +34,8 @@
     </div>
     <p class="note" id="ceEstado" role="status"></p>
     <div class="warnbox" id="ceClave" hidden>
-      <b>Primera entrada: elige tu contraseña</b>
-      <span class="note">Entraste con una contraseña temporal. Escribe una nueva que solo tú conozcas (mínimo 10 caracteres).</span>
+      <b id="ceClaveTit">Primera entrada: elige tu contraseña</b>
+      <span class="note" id="ceClaveTxt">Entraste con una contraseña temporal. Escribe una nueva que solo tú conozcas (mínimo 10 caracteres).</span>
       <input type="password" id="ceClave1" autocomplete="new-password" placeholder="Nueva contraseña" aria-label="Nueva contraseña">
       <input type="password" id="ceClave2" autocomplete="new-password" placeholder="Repite la contraseña" aria-label="Repite la contraseña">
       <div class="row"><button class="b p" id="ceClaveOk">Guardar mi contraseña</button></div>
@@ -130,6 +130,7 @@
       <label for="psClave">Contraseña</label>
       <input type="password" id="psClave" autocomplete="current-password">
       <div class="row"><button class="b p" id="psEntrar">Entrar</button><button class="b" id="psDiag">Diagnóstico PowerSync</button></div>
+      <div class="row"><button class="b" id="psOlvido" type="button">Crear o cambiar mi contraseña por correo</button></div>
       <pre id="psDiagOut" class="note mono" style="white-space:pre-wrap;font-size:11px" hidden></pre>
       <div id="psMsg" class="note" role="status"></div>
       <label for="srvUrl">Dirección del servidor</label>

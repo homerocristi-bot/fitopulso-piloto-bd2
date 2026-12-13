@@ -3,10 +3,10 @@
 const { chromium } = require("playwright"); let n = 0, f = 0; const ok = (c, m) => { n++; if (!c) f++; console.log((c ? "✓ " : "✗ ") + m); };
 const URL = "http://localhost:8090/"; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ready(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(async () => { try { await window.__fp.allRegs(); return !!window.__central; } catch (e) { return false; } })) return; await sleep(100); } }
-async function equipo(b) {
+async function equipo(b, url = URL) {
   const c = await b.newContext({ viewport: { width: 400, height: 850 }, locale: "es-CL", timezoneId: "America/Santiago", permissions: ["clipboard-read", "clipboard-write"] });
   await c.addInitScript(() => localStorage.setItem("fp-central-api", "http://localhost:8092"));
-  const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message)); await p.goto(URL); await ready(p); return { c, p, errores };
+  const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message)); await p.goto(url); await ready(p); return { c, p, errores };
 }
 async function entrar(p, u) { await p.fill("#psCorreo", u + ".prueba@fitopulso.test"); await p.fill("#psClave", "x"); await p.click("#psEntrar"); await sleep(1800); }
 const texto = (p, s) => p.textContent(s);
@@ -64,5 +64,17 @@ const texto = (p, s) => p.textContent(s);
   ok(/10 caracteres/.test(await texto(C.p, "#ceClaveMsg")), "23 exige al menos 10 caracteres");
   await C.p.fill("#ceClave1", "una-clave-larga-1"); await C.p.fill("#ceClave2", "una-clave-larga-1"); await C.p.click("#ceClaveOk"); await sleep(500);
   ok(await C.p.$eval("#ceClave", (x) => x.hidden) && /Contraseña guardada/.test(await texto(C.p, "#ceEstado")), "24 guarda la contraseña y ya no la vuelve a pedir");
+  // Contraseña por enlace de recuperación al correo (sin contraseñas en el chat)
+  const D = await equipo(b); await D.p.click("#psOlvido"); await sleep(300);
+  ok(/Escribe tu correo/.test(await texto(D.p, "#psMsg")), "25 sin correo escrito: pide escribirlo, no envía nada");
+  await D.p.fill("#psCorreo", "director@ejemplo.test"); await D.p.click("#psOlvido"); await sleep(800);
+  const rec = await (await fetch("http://localhost:8092/auth/v1/__recover")).json();
+  ok(/Ábrelo en este mismo teléfono/.test(await texto(D.p, "#psMsg")) && rec.length === 1 && JSON.parse(rec[0].body).email === "director@ejemplo.test" && decodeURIComponent(rec[0].url).includes("redirect_to=http://localhost:8090/"), "26 pide el enlace al correo con vuelta a esta misma página");
+  const E = await equipo(b, URL + "#access_token=tok-recuperacion&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery"); await sleep(400);
+  ok(!(await E.p.$eval("#ceClave", (x) => x.hidden)) && /enlace de tu correo/.test(await texto(E.p, "#ceClaveTxt")) && !(await E.p.evaluate(() => location.hash)), "27 al volver del enlace pide la contraseña nueva y borra el acceso de la dirección");
+  await E.p.fill("#ceClave1", "otra-clave-larga-2"); await E.p.fill("#ceClave2", "otra-clave-larga-2"); await E.p.click("#ceClaveOk"); await sleep(500);
+  ok(await E.p.$eval("#ceClave", (x) => x.hidden) && /entra con tu correo/.test(await texto(E.p, "#ceEstado")), "28 guarda la contraseña con el acceso del enlace");
+  const F = await equipo(b, URL + "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"); await sleep(300);
+  ok(/no sirvió/.test(await texto(F.p, "#ceEstado")), "29 enlace vencido: explica y ofrece pedir otro");
   await b.close(); console.log(`\n${n - f}/${n} comprobaciones`); process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

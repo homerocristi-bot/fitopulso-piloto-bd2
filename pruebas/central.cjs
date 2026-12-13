@@ -58,7 +58,7 @@ const texto = (p, s) => p.textContent(s);
   await A.p.fill("#texto", "Sector 1 desbrote pendiente"); await A.p.click("#guardar");
   ok(await A.p.waitForFunction(() => /Guardado/.test(document.getElementById("msg").textContent), null, { timeout: 8000 }).then(() => true).catch(() => false), "20 la captura existente sigue funcionando");
   ok(await A.p.$eval("#ceClave", (x) => x.hidden), "21 cuenta normal: no pide cambiar contraseña");
-  const C = await equipo(b); await entrar(C.p, "tito"); await sleep(800);
+  const C = await equipo(b); await entrar(C.p, "tito"); await C.p.waitForFunction(() => !document.getElementById("ceClave").hidden, null, { timeout: 6000 }).catch(() => {});
   ok(!(await C.p.$eval("#ceClave", (x) => x.hidden)), "22 cuenta con contraseña temporal: pide elegir una propia");
   await C.p.fill("#ceClave1", "corta"); await C.p.fill("#ceClave2", "corta"); await C.p.click("#ceClaveOk");
   ok(/10 caracteres/.test(await texto(C.p, "#ceClaveMsg")), "23 exige al menos 10 caracteres");

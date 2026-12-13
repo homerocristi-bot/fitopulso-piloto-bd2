@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.13-2</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.13-3</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -41,7 +41,15 @@
       <div class="row"><button class="b p" id="ceClaveOk">Guardar mi contraseña</button></div>
       <span class="note" id="ceClaveMsg" role="status"></span>
     </div>
-    <div id="ce-inicio"><div id="ceInicio" class="lista"></div></div>
+    <div id="ce-inicio"><div id="ceInicio" class="lista"></div>
+      <details class="more" id="waBox">
+        <summary>Respuestas del encargado (WhatsApp)</summary>
+        <p class="note">En WhatsApp abre el chat del encargado → ⋮ → Más → <b>Exportar chat</b> → <b>Incluir archivos</b> → guárdalo en el teléfono. Luego elígelo aquí (el .zip, o el .txt con sus fotos y audios).</p>
+        <label class="b" for="waArchivo" style="display:inline-block">Abrir chat exportado</label>
+        <input type="file" id="waArchivo" accept=".zip,.txt,image/*,audio/*,video/*,application/zip,text/plain" multiple hidden>
+        <p class="note" id="waMsg" role="status"></p>
+        <div id="waLista" class="lista"></div>
+      </details></div>
     <div id="ce-buscar" hidden>
       <div class="row"><input type="text" id="bqTexto" placeholder="Ej.: polilla S7" aria-label="Buscar" style="flex:1"><button class="b p" id="bqIr">Buscar</button></div>
       <details class="more"><summary>Filtros</summary>
@@ -174,5 +182,6 @@
 <script src="sag.js"></script>
 <script src="sag-ui.js"></script>
 <script src="central.js"></script>
+  <script src="respuestas.js"></script>
 </body>
 </html>

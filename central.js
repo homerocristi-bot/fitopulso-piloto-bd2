@@ -2,7 +2,7 @@
    Solo LEE el núcleo con las funciones public.app_* (RLS de ng con los permisos de quien entra). No escribe en la base.
    Sin señal muestra la última consulta guardada en este teléfono, con su hora. */
 (function () {
-  const VERSION = "central 2026.12.13-2";
+  const VERSION = "central 2026.12.13-3";
   const API = localStorage.getItem("fp-central-api") || "https://oswkboslwmbacaolpool.supabase.co";
   const CLAVE = "sb_publishable_nekb_G_-x08MnZHnFzXUhA_denThNMD"; // clave publicable del proyecto piloto (no secreta)
   const $ = (id) => document.getElementById(id);
@@ -95,6 +95,20 @@
     return `FitoPulso · ${p ? p.nombre || p.codigo : ""} · tareas (${hoy})\n\n${lineas.join("\n\n")}\n\n` + (aplic ? "Aplicaciones: nunca en domingo; si cae domingo, pasa al lunes.\n" : "") +
       "Cuando termines, responde con el número y «hecho» (ej.: «2 hecho»). Si puedes, manda una foto o un audio. Si algo no se pudo hacer, dime el número y por qué.";
   }
+  /* La hoja enviada queda en el teléfono con el id de la decisión y el lugar de cada número: así las respuestas «2 hecho»
+     se emparejan sin ambigüedad (NG-INT-4). No se guarda el nombre ni el teléfono de nadie. */
+  function guardarHoja(txt, idx) {
+    const p = predioAct(); if (!p || !txt || !ultimoInicio) return;
+    const t = (ultimoInicio.para_encargado || []).filter((_, i) => idx.includes(i));
+    const lugarId = (x) => x.es_predio ? p.id : ((p.sectores || []).find((s) => s.codigo === x.lugar) || (p.sectores || []).find((s) => s.nombre === x.lugar) || {}).id || p.id;
+    const en = new Date().toISOString(), k = "fp-central-hojas:" + p.id;
+    const hojas = JSON.parse(localStorage.getItem(k) || "[]");
+    const norm = (x) => x.replace(/\s+/g, " ").trim();
+    if (hojas.length && norm(hojas[hojas.length - 1].texto) === norm(txt)) return; // mismo texto (copiar y luego enviar): una sola hoja
+    hojas.push({ id: "hoja:" + p.id + ":" + en.replace(/[-:.]/g, "").slice(0, 15), en, predio: p.id, org_id: p.org_id, predio_nombre: p.nombre || p.codigo, texto: txt,
+      tareas: t.map((x, i) => ({ n: i + 1, hecho: x.id, lugar_id: lugarId(x), lugar: x.es_predio ? "Todo el predio" : x.lugar, texto: x.texto })) });
+    localStorage.setItem(k, JSON.stringify(hojas.slice(-20)));
+  }
   function armarHoja() {
     const box = $("ceTareas"); if (!box || !ultimoInicio) return;
     const sel = () => [...box.querySelectorAll("input:checked")].map((x) => +x.dataset.i);
@@ -103,10 +117,11 @@
     $("ceWhats").onclick = () => {
       const txt = $("ceHoja").value.trim(); if (!txt) return;
       localStorage.setItem("fp-central-enviada:" + predio, JSON.stringify({ en: new Date().toISOString(), n: sel().length }));
+      guardarHoja(txt, sel());
       $("ceHojaMsg").textContent = "Abriendo WhatsApp… elige al encargado y toca enviar.";
       window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
     };
-    $("ceCopiar").onclick = async () => { try { await navigator.clipboard.writeText($("ceHoja").value); $("ceHojaMsg").textContent = "Texto copiado."; } catch (e) { $("ceHoja").select(); } };
+    $("ceCopiar").onclick = async () => { guardarHoja($("ceHoja").value.trim(), sel()); try { await navigator.clipboard.writeText($("ceHoja").value); $("ceHojaMsg").textContent = "Texto copiado."; } catch (e) { $("ceHoja").select(); } };
   }
 
   /* ---- 2. Buscar ---- */
@@ -214,6 +229,6 @@
   $("cePredio").onchange = () => { predio = $("cePredio").value; localStorage.setItem("fp-central-predio", predio); lugar = ""; $("bqPredio").value = predio; mostrar(pestana); };
   $("bqIr").onclick = buscar; $("bqTexto").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
   $("ceRefrescar").onclick = refrescar;
-  window.__central = { VERSION, refrescar, rpc, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
+  window.__central = { VERSION, refrescar, rpc, predio: () => predioAct(), guardarHoja, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
   if (!recuperando) setTimeout(refrescar, 600); // al volver del enlace del correo no se tapa el aviso
 })();

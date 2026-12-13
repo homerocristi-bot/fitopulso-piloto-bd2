@@ -1,0 +1,159 @@
+/* NG-INT-3 · Pantallas del asesor sobre el núcleo ng: Inicio del día, Buscar y Ficha, y «Enviar por WhatsApp».
+   Solo LEE el núcleo con las funciones public.app_* (RLS de ng con los permisos de quien entra). No escribe en la base.
+   Sin señal muestra la última consulta guardada en este teléfono, con su hora. */
+(function () {
+  const VERSION = "central 2026.12.13-1";
+  const API = localStorage.getItem("fp-central-api") || "https://oswkboslwmbacaolpool.supabase.co";
+  const CLAVE = "sb_publishable_nekb_G_-x08MnZHnFzXUhA_denThNMD"; // clave publicable del proyecto piloto (no secreta)
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fecha = (s) => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Santiago" }); };
+  const hora = (s) => new Date(s).toLocaleString("es-CL", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
+  const CLASE = { "hecho documentado": ["original", "st1"], "decisión registrada": ["decisión", "st2"], "interpretación o propuesta validada por el asesor": ["validada", "st1"], "interpretación o propuesta sin validar": ["propuesta sin validar", "st0"] };
+  const TIPO = { observacion: "observación", medicion_suelo: "medición de suelo", medicion: "medición", analisis: "análisis", documento: "documento", parametro_suelo: "parámetro de suelo", interpretacion: "interpretación", calculo: "cálculo", recomendacion: "recomendación", aprobacion: "aprobación", validacion: "validación", programacion: "orden", ejecucion: "ejecución", riego: "riego", nota: "nota", evento: "evento", verificacion: "verificación", evaluacion: "evaluación", suspension: "suspensión" };
+  const st = (c) => { const [t, k] = CLASE[c] || [c || "", "st0"]; return `<span class="st ${k}">${esc(t)}</span>`; };
+
+  /* ---- lectura del núcleo: RPC con la sesión de la app; copia local para abrir sin señal ---- */
+  const clave = (fn, args) => "fp-central:" + fn + ":" + JSON.stringify(args);
+  async function rpc(fn, args = {}) {
+    const k = clave(fn, args);
+    try {
+      const token = await FPSync.tokenPS(); if (!token) throw Object.assign(new Error("Entra con tu usuario (sección 4) para ver el núcleo."), { sinSesion: true });
+      const r = await fetch(API + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: CLAVE, authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(args) });
+      const b = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((b && (b.message || b.error)) || "el servidor respondió " + r.status);
+      try { localStorage.setItem(k, JSON.stringify({ en: new Date().toISOString(), datos: b })); } catch (e) {}
+      return { datos: b, en: null };
+    } catch (e) {
+      const c = JSON.parse(localStorage.getItem(k) || "null");
+      if (c && !e.sinSesion) return { datos: c.datos, en: c.en };
+      throw e;
+    }
+  }
+  const aviso = (en) => (en ? `<p class="note"><b>Sin conexión:</b> se muestra lo consultado el ${esc(hora(en))}.</p>` : "");
+  const falla = (el, e) => { el.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; };
+
+  /* ---- predio actual ---- */
+  let predios = [], predio = localStorage.getItem("fp-central-predio") || "";
+  async function cargarPredios() {
+    const { datos } = await rpc("app_predios"); predios = datos || [];
+    if (!predios.some((p) => p.id === predio)) predio = predios[0]?.id || "";
+    $("cePredio").innerHTML = predios.length ? predios.map((p) => `<option value="${esc(p.id)}"${p.id === predio ? " selected" : ""}>${esc(p.nombre || p.codigo)}</option>`).join("") : '<option value="">Sin predios con acceso</option>';
+    $("bqPredio").innerHTML = '<option value="">Todos mis predios</option>' + predios.map((p) => `<option value="${esc(p.id)}"${p.id === predio ? " selected" : ""}>${esc(p.nombre || p.codigo)}</option>`).join("");
+  }
+  const predioAct = () => predios.find((p) => p.id === predio);
+
+  /* ---- pestañas ---- */
+  let pestana = "inicio";
+  function mostrar(t) {
+    pestana = t;
+    for (const b of document.querySelectorAll("#ceTabs [data-t]")) b.setAttribute("aria-selected", b.dataset.t === t);
+    for (const x of ["inicio", "buscar", "ficha"]) $("ce-" + x).hidden = x !== t;
+    if (t === "inicio") inicio(); if (t === "ficha") ficha();
+  }
+
+  /* ---- 1. Inicio del día ---- */
+  let ultimoInicio = null;
+  async function inicio() {
+    const el = $("ceInicio"); if (!predio) { el.innerHTML = '<p class="note">Entra con tu usuario para ver tus predios.</p>'; return; }
+    el.innerHTML = '<p class="note">Consultando…</p>';
+    try {
+      const { datos: d, en } = await rpc("app_inicio", { p_predio: predio }); ultimoInicio = d;
+      const f = d.ficha || {}; const nov = d.novedades || []; const pend = f.pendientes || []; const car = f.carencias_y_reingresos_activos || [];
+      el.innerHTML = aviso(en) +
+        `<p class="note">${d.ultimo_informe ? `Último informe: <b>${esc(fecha(d.ultimo_informe.fecha))}</b>. ` : "Sin informe registrado. "}Novedades desde ${esc(fecha(d.desde) || "el inicio")}: <b>${nov.length}</b>${d.sin_validar ? ` · <b>${d.sin_validar}</b> propuesta(s) sin validar` : ""}.</p>` +
+        `<h3>Para el encargado</h3>` + hojaHtml(d) +
+        (car.length ? `<h3>Carencias y reingresos activos</h3>` + car.map((c) => `<div class="item"><b>${esc(c.producto || "")}</b><span class="note">aplicado ${esc(fecha(c.aplicado))} · no entrar antes de ${esc(hora(c.reingreso_desde))} · cosechar desde ${esc(fecha(c.cosechar_desde))}</span></div>`).join("") : "") +
+        (pend.length ? `<h3>Decisiones pendientes</h3>` + pend.map((p) => `<div class="item">${esc(p.que || p.hecho)}<span class="note">falta ${esc(p.falta)}${p.vencida ? " · <b>vencida</b>" : ""}</span></div>`).join("") : "") +
+        `<h3>Novedades por revisar</h3>` + (nov.length ? nov.slice(0, 15).map((n) => `<div class="item"><span><b>${esc(n.lugar)}</b> · ${esc(TIPO[n.tipo] || n.tipo)} · ${esc(fecha(n.fecha))}</span>${n.texto ? `<span>${esc(n.texto.slice(0, 220))}</span>` : ""}<span class="note">${esc((n.motivos || []).join(" · "))}</span></div>`).join("") + (nov.length > 15 ? `<p class="note">y ${nov.length - 15} más (búscalas en «Buscar»).</p>` : "") : '<p class="note">Nada nuevo desde el último informe.</p>');
+      armarHoja();
+    } catch (e) { falla(el, e); }
+  }
+
+  /* ---- hoja de tareas por WhatsApp (sin API: se abre WhatsApp con el texto y tú eliges el contacto) ---- */
+  const productos = (t) => Array.isArray(t.productos) && t.productos.length ? t.productos.map((p) => (Array.isArray(p) ? p.join(" ") : String(p))).join(" · ") : "";
+  function hojaHtml(d) {
+    const t = d.para_encargado || [];
+    if (!t.length) return '<p class="note">No hay decisiones de la última visita para enviar.</p>';
+    const env = JSON.parse(localStorage.getItem("fp-central-enviada:" + predio) || "null");
+    return `<div class="lista" id="ceTareas">${t.map((x, i) => `<label class="chk"><input type="checkbox" data-i="${i}" checked> <span><b>${esc(x.es_predio ? "Todo el predio" : x.lugar)}</b>: ${esc(x.texto)}${productos(x) ? `<br><span class="note">${esc(productos(x))}</span>` : ""}</span></label>`).join("")}</div>
+      <label for="ceHoja">Mensaje (puedes corregirlo antes de enviar)</label><textarea id="ceHoja" rows="10"></textarea>
+      <div class="row"><button class="b p" id="ceWhats">Enviar por WhatsApp</button><button class="b" id="ceCopiar">Copiar texto</button></div>
+      <p class="note" id="ceHojaMsg">${env ? `Última hoja enviada desde este teléfono: ${esc(hora(env.en))} (${env.n} tarea(s)).` : "Se abre WhatsApp con el texto listo; eliges al encargado y tocas enviar."}</p>`;
+  }
+  function textoHoja(d, sel) {
+    const p = predioAct(); const hoy = new Date().toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "America/Santiago" });
+    const t = (d.para_encargado || []).filter((_, i) => sel.includes(i));
+    const lineas = t.map((x, i) => {
+      let s = `${i + 1}. ${x.es_predio ? "Todo el predio" : x.lugar}: ${x.texto}`;
+      if (productos(x)) s += `\n   Productos: ${productos(x)}`;
+      if (Array.isArray(x.orden) && x.orden.length) s += `\n   Orden: ${x.orden.join(" → ")}`;
+      if (x.reingreso_h) s += `\n   No entrar hasta ${x.reingreso_h} h después de aplicar.`;
+      return s;
+    });
+    const aplic = t.some((x) => productos(x));
+    return `FitoPulso · ${p ? p.nombre || p.codigo : ""} · tareas (${hoy})\n\n${lineas.join("\n\n")}\n\n` + (aplic ? "Aplicaciones: nunca en domingo; si cae domingo, pasa al lunes.\n" : "") +
+      "Cuando termines, responde con el número y «hecho» (ej.: «2 hecho»). Si puedes, manda una foto o un audio. Si algo no se pudo hacer, dime el número y por qué.";
+  }
+  function armarHoja() {
+    const box = $("ceTareas"); if (!box || !ultimoInicio) return;
+    const sel = () => [...box.querySelectorAll("input:checked")].map((x) => +x.dataset.i);
+    const rehacer = () => { $("ceHoja").value = textoHoja(ultimoInicio, sel()); };
+    box.onchange = rehacer; rehacer();
+    $("ceWhats").onclick = () => {
+      const txt = $("ceHoja").value.trim(); if (!txt) return;
+      localStorage.setItem("fp-central-enviada:" + predio, JSON.stringify({ en: new Date().toISOString(), n: sel().length }));
+      $("ceHojaMsg").textContent = "Abriendo WhatsApp… elige al encargado y toca enviar.";
+      window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+    };
+    $("ceCopiar").onclick = async () => { try { await navigator.clipboard.writeText($("ceHoja").value); $("ceHojaMsg").textContent = "Texto copiado."; } catch (e) { $("ceHoja").select(); } };
+  }
+
+  /* ---- 2. Buscar ---- */
+  const fila = (r) => `<div class="item"><span><b>${esc(fecha(r.fecha))}</b> · ${esc(r.lugar)} · ${esc(TIPO[r.tipo] || r.tipo)} ${st(r.clase_informacion)}${r.corregido ? ' <span class="st stE">corregido</span>' : ""}</span>
+    ${r.texto ? `<span>${esc(r.texto.slice(0, 300))}</span>` : ""}${r.archivos ? `<span class="note">📎 ${r.archivos} archivo(s) original(es): audio o foto guardados en OneDrive</span>` : ""}</div>`;
+  async function buscar() {
+    const el = $("ceBuscar"); const q = $("bqTexto").value.trim(); if (!q) { el.innerHTML = '<p class="note">Escribe una o más palabras. Ej.: «polilla S7», «desinfección», «trampa».</p>'; return; }
+    el.innerHTML = '<p class="note">Buscando…</p>';
+    try {
+      const args = { p_q: q, p_predio: $("bqPredio").value || null, p_tipo: $("bqTipo").value || null, p_desde: $("bqDesde").value || null, p_hasta: $("bqHasta").value || null, p_limite: 100 };
+      const { datos, en } = await rpc("app_buscar", args);
+      el.innerHTML = aviso(en) + `<p class="note">${datos.length} resultado(s), del más reciente al más antiguo.</p>` + datos.map(fila).join("");
+    } catch (e) { falla(el, e); }
+  }
+
+  /* ---- 3. Ficha del predio o sector ---- */
+  let lugar = "";
+  async function ficha() {
+    const el = $("ceFicha"); const p = predioAct(); if (!p) { el.innerHTML = '<p class="note">Entra con tu usuario para ver tus predios.</p>'; return; }
+    if (!lugar || (lugar !== p.id && !(p.sectores || []).some((s) => s.id === lugar))) lugar = p.id;
+    el.innerHTML = '<p class="note">Consultando…</p>';
+    try {
+      const [{ datos: f, en }, { datos: linea }] = await Promise.all([rpc("app_ficha", { p_lugar: lugar }), rpc("app_linea", { p_lugar: lugar, p_limite: 150 })]);
+      const fv = f.ficha || {}; const L = f.lugar || {};
+      const chips = `<div class="chips" id="ceLugares"><button class="chip" data-l="${esc(p.id)}" aria-pressed="${lugar === p.id}">Todo el predio</button>${(p.sectores || []).map((s) => `<button class="chip" data-l="${esc(s.id)}" aria-pressed="${lugar === s.id}">${esc(s.codigo)}</button>`).join("")}</div>`;
+      const datosFijos = [L.superficie_ha ? `superficie ${L.superficie_ha} ha` : "", L.poste ? `poste ${L.poste}` : ""].filter(Boolean).join(" · ");
+      el.innerHTML = chips + aviso(en) +
+        `<h3>${esc(L.nivel === "predio" ? L.nombre || L.codigo : (L.codigo || "") + (f.padre ? " · " + (f.padre.nombre || f.padre.codigo) : ""))}</h3>` +
+        `<p class="note">${f.registros} registro(s) en el núcleo${datosFijos ? " · " + esc(datosFijos) : ""}.</p>` +
+        (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : "") +
+        ((fv.decisiones_vigentes || []).length ? `<h3>Decisiones vigentes</h3>` + fv.decisiones_vigentes.map((x) => `<div class="item">${esc(x.opcion || x.producto || x.hecho)}<span class="note">${esc(x.estado)} · ${esc(fecha(x.fecha))}</span></div>`).join("") : "") +
+        (Object.keys(fv.ultimo_analisis || {}).length ? `<h3>Últimos análisis</h3>` + Object.entries(fv.ultimo_analisis).map(([k, a]) => `<div class="item"><b>${esc(k)}</b><span class="note">${esc(fecha(a.fecha))}</span></div>`).join("") : "") +
+        `<h3>Línea de tiempo</h3>` + (linea.length ? linea.map(fila).join("") : '<p class="note">Sin registros.</p>');
+      $("ceLugares").onclick = (e) => { const b = e.target.closest("[data-l]"); if (b) { lugar = b.dataset.l; ficha(); } };
+    } catch (e) { falla(el, e); }
+  }
+
+  /* ---- arranque ---- */
+  async function refrescar() {
+    try { await cargarPredios(); } catch (e) { $("ceEstado").innerHTML = `<span class="err">${esc(e.message || e)}</span>`; return; }
+    $("ceEstado").textContent = predios.length ? "" : "Tu usuario no tiene predios con acceso en el núcleo.";
+    mostrar(pestana);
+  }
+  $("ceTabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) mostrar(b.dataset.t); };
+  $("cePredio").onchange = () => { predio = $("cePredio").value; localStorage.setItem("fp-central-predio", predio); lugar = ""; $("bqPredio").value = predio; mostrar(pestana); };
+  $("bqIr").onclick = buscar; $("bqTexto").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
+  $("ceRefrescar").onclick = refrescar;
+  window.__central = { VERSION, refrescar, rpc, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
+  setTimeout(refrescar, 600);
+})();

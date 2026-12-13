@@ -1,0 +1,61 @@
+// NG-INT-3 · Pantallas del asesor (Inicio del día, Buscar, Ficha) y «Enviar por WhatsApp», contra el núcleo simulado
+// (funciones reales en Postgres local con RLS). Correr con: sh pruebas/correr-central.sh <puerto_pg>
+const { chromium } = require("playwright"); let n = 0, f = 0; const ok = (c, m) => { n++; if (!c) f++; console.log((c ? "✓ " : "✗ ") + m); };
+const URL = "http://localhost:8090/"; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function ready(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(async () => { try { await window.__fp.allRegs(); return !!window.__central; } catch (e) { return false; } })) return; await sleep(100); } }
+async function equipo(b) {
+  const c = await b.newContext({ viewport: { width: 400, height: 850 }, locale: "es-CL", timezoneId: "America/Santiago", permissions: ["clipboard-read", "clipboard-write"] });
+  await c.addInitScript(() => localStorage.setItem("fp-central-api", "http://localhost:8092"));
+  const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message)); await p.goto(URL); await ready(p); return { c, p, errores };
+}
+async function entrar(p, u) { await p.fill("#psCorreo", u + ".prueba@fitopulso.test"); await p.fill("#psClave", "x"); await p.click("#psEntrar"); await sleep(1800); }
+const texto = (p, s) => p.textContent(s);
+(async () => {
+  const b = await chromium.launch(); const A = await equipo(b);
+  await A.c.route("https://wa.me/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "WhatsApp simulado" }));
+  await A.p.waitForFunction(() => /Entra con tu usuario/.test(document.getElementById("secCentral").textContent), null, { timeout: 5000 }).catch(() => {});
+  ok(/Entra con tu usuario/.test(await texto(A.p, "#secCentral")), "1 sin sesión pide entrar, sin errores");
+  await entrar(A.p, "ana");
+  await A.p.waitForFunction(() => /Para el encargado/.test(document.getElementById("ceInicio").textContent), null, { timeout: 8000 }).catch(() => {});
+  ok((await A.p.$$eval("#cePredio option", (o) => o.map((x) => x.textContent))).join() === "Predio prueba", "2 al entrar, lista solo los predios con acceso");
+  const ini = await texto(A.p, "#ceInicio");
+  ok(/Último informe/.test(ini) && /Novedades desde/.test(ini), "3 Inicio muestra último informe y novedades desde esa fecha");
+  ok((await A.p.$$("#ceTareas input")).length === 2, "4 hoja del encargado con las 2 decisiones de la última visita");
+  let hoja = await A.p.inputValue("#ceHoja");
+  ok(/1\. Todo el predio: Desinfección/.test(hoja) && /2\. S10: Sacar la hilera/.test(hoja), "5 texto numerado, predio primero y luego sectores");
+  ok(/Productos: Belt 480 SC 16 cc/.test(hoja) && /Orden: S10 → S1/.test(hoja) && /No entrar hasta 12 h/.test(hoja), "6 incluye productos, orden y reingreso");
+  ok(/nunca en domingo/.test(hoja) && /«2 hecho»/.test(hoja), "7 recuerda «nunca en domingo» y cómo responder");
+  await A.p.click('#ceTareas input[data-i="0"]'); hoja = await A.p.inputValue("#ceHoja"); if (process.env.VER) console.log(hoja);
+  ok(/^FitoPulso/.test(hoja) && /1\. S10: Sacar/.test(hoja) && !/Desinfección/.test(hoja) && !/nunca en domingo/.test(hoja), "8 desmarcar una tarea rehace el mensaje");
+  await A.p.fill("#ceHoja", hoja + "\nGracias."); const [pop] = await Promise.all([A.c.waitForEvent("page"), A.p.click("#ceWhats")]);
+  const destino = pop.url(); await pop.close().catch(() => {});
+  ok(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(destino) && decodeURIComponent(destino).includes("Gracias."), "9 «Enviar por WhatsApp» abre WhatsApp con el texto corregido (sin número guardado)");
+  ok(/Abriendo WhatsApp/.test(await texto(A.p, "#ceHojaMsg")), "10 avisa que hay que elegir al encargado");
+  // Buscar
+  await A.p.click('#ceTabs [data-t="buscar"]'); await A.p.fill("#bqTexto", "polilla sector 7"); await A.p.click("#bqIr");
+  await A.p.waitForFunction(() => /resultado|err/.test(document.getElementById("ceBuscar").innerHTML), null, { timeout: 8000 }).catch(() => {}); if (process.env.VER) console.log(await A.p.innerHTML("#ceBuscar"));
+  let bq = await texto(A.p, "#ceBuscar");
+  ok(/2 resultado/.test(bq) && !/ajeno/.test(bq), "11 Buscar «polilla sector 7»: 2 resultados, nada de otro predio");
+  ok(/propuesta sin validar/.test(bq) && /original/.test(bq), "12 cada resultado muestra si es original, decisión o propuesta sin validar");
+  await A.p.click("#ce-buscar details summary"); await A.p.selectOption("#bqTipo", "observacion"); await A.p.click("#bqIr"); await sleep(600);
+  ok(/1 resultado/.test(await texto(A.p, "#ceBuscar")), "13 filtro por tipo");
+  // Ficha
+  await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Línea de tiempo/.test(document.getElementById("ceFicha").textContent));
+  ok((await A.p.$$eval("#ceLugares .chip", (c) => c.map((x) => x.textContent))).join() === "Todo el predio,S1,S2,S7,S10", "14 Ficha: predio y sectores en orden real");
+  ok(/6 registro/.test(await texto(A.p, "#ceFicha")), "15 Ficha del predio con su línea de tiempo (6 registros)");
+  await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent));
+  ok(/📎 1 archivo/.test(await texto(A.p, "#ceFicha")), "16 Ficha de sector: foto sin texto aparece con su archivo original");
+  // Sin señal: muestra lo último consultado
+  await A.c.route("http://localhost:8092/**", (r) => r.abort()); await A.p.click('#ceTabs [data-t="inicio"]');
+  await A.p.waitForFunction(() => /Sin conexión/.test(document.getElementById("ceInicio").textContent), null, { timeout: 5000 }).catch(() => {});
+  ok(/Sin conexión/.test(await texto(A.p, "#ceInicio")) && (await A.p.$$("#ceTareas input")).length === 2, "17 sin señal muestra lo último consultado, con su hora");
+  await A.c.unroute("http://localhost:8092/**");
+  ok(A.errores.length === 0, "18 sin errores de la página" + (A.errores.length ? ": " + A.errores.join(" | ") : ""));
+  // Usuario sin predios en el núcleo
+  const B = await equipo(b); await entrar(B.p, "beto"); await sleep(800);
+  ok(/no tiene predios/.test(await texto(B.p, "#ceEstado")) && !/Predio prueba/.test(await texto(B.p, "#secCentral")), "19 usuario sin acceso no ve ningún predio");
+  // El resto de la app sigue funcionando: guardar una captura de prueba
+  await A.p.fill("#texto", "Sector 1 desbrote pendiente"); await A.p.click("#guardar");
+  ok(await A.p.waitForFunction(() => /Guardado/.test(document.getElementById("msg").textContent), null, { timeout: 8000 }).then(() => true).catch(() => false), "20 la captura existente sigue funcionando");
+  await b.close(); console.log(`\n${n - f}/${n} comprobaciones`); process.exit(f ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

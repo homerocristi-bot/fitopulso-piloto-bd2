@@ -1,7 +1,7 @@
 /* Piloto BD-2: inicio de sesión de prueba, sincronización periódica, equipo compartido, revocación y registro de eventos.
    Archivo propio de la copia de prueba; la app publicada no lo tiene. */
 (function () {
-  const VERSION_PILOTO = "piloto 2026.12.07-7";
+  const VERSION_PILOTO = "piloto 2026.12.13-1";
   const $ = (id) => document.getElementById(id);
   const fp = () => window.__fp; const getAj = (k, d) => fp().getAj(k, d), setAj = (k, v) => fp().setAj(k, v), autoSync = () => fp().autoSync();
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -114,7 +114,7 @@
       await evento("entrar", "usuario " + uid.slice(0, 8));
       if (prop && prop !== uid) { msg('<span class="ok">Sesión iniciada.</span> Datos del usuario anterior borrados de este equipo; recargando…'); setTimeout(() => location.reload(), 800); return; }
       $("srvUrl").value = await getAj("servidor", "");
-      msg('<span class="ok">Sesión iniciada.</span> Sincronizando…'); autoSync(); setTimeout(mostrar, 3000);
+      msg('<span class="ok">Sesión iniciada.</span> Sincronizando…'); autoSync(); setTimeout(mostrar, 3000); setTimeout(() => { try { window.__central && window.__central.refrescar(); } catch (e) {} }, 500);
     } catch (e) { msg('<span class="err">No se pudo entrar: ' + esc(e.message || e) + "</span>"); }
   };
 

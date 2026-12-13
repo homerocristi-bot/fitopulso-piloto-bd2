@@ -80,3 +80,10 @@ table.libro th{background:#eef5ef}
 #sagPrint{display:none}
 @media print{body.imprimiendo>*{display:none!important}body.imprimiendo #sagPrint{display:block!important}#sagPrint table{font-size:9px;min-width:0;width:100%}#sagPrint h1{font-size:15px}}
 #sagLista .rec h3{flex-wrap:wrap}#sagLista .st{white-space:normal}
+
+/* NG-INT-3 · pestañas del asesor */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs button{font:inherit;font-size:15px;font-weight:600;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+#secCentral h3{font-size:16px;margin:6px 0 0}
+#secCentral input[type=date]{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}

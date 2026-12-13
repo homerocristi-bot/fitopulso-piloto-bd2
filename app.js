@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.07-7";
+const VERSION = "2026.12.13-1";
 const revB = (r) => (r.revisiones || []).filter((v) => !v.tipo); // revisiones del borrador (las capas del flujo SAG llevan «tipo»)
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [

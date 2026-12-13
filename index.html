@@ -15,13 +15,36 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba aislada · versión piloto <b>2026.12.07-7</b>. Sólo datos sintéticos: no registres información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.13-1</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
   <div id="proteger" class="warnbox" hidden></div>
   <p class="note">Demostración PFM-1 con <b>datos sintéticos</b>. Todo se guarda primero en este teléfono, con su huella SHA-256, y funciona sin señal.</p>
   <div id="fatal" class="err" hidden></div>
+
+  <section class="card" aria-labelledby="h-central" id="secCentral">
+    <h2 id="h-central">Asesor · núcleo FitoPulso</h2>
+    <p class="note">Lee el núcleo con tus permisos (incluye los predios reales que tengas autorizados). Solo lectura: aquí no se cambia nada.</p>
+    <div class="row"><select id="cePredio" aria-label="Predio" style="flex:1"></select><button class="b" id="ceRefrescar">Actualizar</button></div>
+    <div class="tabs" id="ceTabs" role="tablist">
+      <button role="tab" data-t="inicio" aria-selected="true">Inicio del día</button>
+      <button role="tab" data-t="buscar" aria-selected="false">Buscar</button>
+      <button role="tab" data-t="ficha" aria-selected="false">Ficha</button>
+    </div>
+    <p class="note" id="ceEstado" role="status"></p>
+    <div id="ce-inicio"><div id="ceInicio" class="lista"></div></div>
+    <div id="ce-buscar" hidden>
+      <div class="row"><input type="text" id="bqTexto" placeholder="Ej.: polilla S7" aria-label="Buscar" style="flex:1"><button class="b p" id="bqIr">Buscar</button></div>
+      <details class="more"><summary>Filtros</summary>
+        <label for="bqPredio">Predio</label><select id="bqPredio"></select>
+        <label for="bqTipo">Tipo</label><select id="bqTipo"><option value="">Todos</option><option value="observacion">Observaciones</option><option value="recomendacion">Recomendaciones</option><option value="documento">Documentos e informes</option><option value="analisis">Análisis</option><option value="medicion_suelo">Mediciones de suelo</option><option value="programacion">Órdenes</option><option value="ejecucion">Ejecuciones</option><option value="interpretacion">Interpretaciones</option><option value="nota">Notas</option></select>
+        <div class="row"><label style="flex:1">Desde <input type="date" id="bqDesde"></label><label style="flex:1">Hasta <input type="date" id="bqHasta"></label></div>
+      </details>
+      <div id="ceBuscar" class="lista"></div>
+    </div>
+    <div id="ce-ficha" hidden><div id="ceFicha" class="lista"></div></div>
+  </section>
 
   <section class="card" aria-labelledby="h-predio">
     <h2 id="h-predio">1. Predio y sector</h2>
@@ -141,5 +164,6 @@
 <script src="sag-catalogo.js"></script>
 <script src="sag.js"></script>
 <script src="sag-ui.js"></script>
+<script src="central.js"></script>
 </body>
 </html>

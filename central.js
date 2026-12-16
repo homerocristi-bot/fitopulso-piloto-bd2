@@ -2,7 +2,7 @@
    Solo LEE el núcleo con las funciones public.app_* (RLS de ng con los permisos de quien entra). No escribe en la base.
    Sin señal muestra la última consulta guardada en este teléfono, con su hora. */
 (function () {
-  const VERSION = "central 2026.12.16-1";
+  const VERSION = "central 2026.12.16-2";
   const API = localStorage.getItem("fp-central-api") || "https://oswkboslwmbacaolpool.supabase.co";
   const CLAVE = "sb_publishable_nekb_G_-x08MnZHnFzXUhA_denThNMD"; // clave publicable del proyecto piloto (no secreta)
   const $ = (id) => document.getElementById(id);
@@ -212,7 +212,7 @@
   async function claveTemporal() {
     const token = await FPSync.tokenPS(); if (!token) return;
     const r = await fetch(API + "/auth/v1/user", { headers: { apikey: CLAVE, authorization: "Bearer " + token } }); if (!r.ok) return;
-    const u = await r.json(); const box = $("ceClave");
+    const u = await r.json(); const box = $("ceClave"); if ($("ceClaveUsuario")) $("ceClaveUsuario").value = u.email || "";
     if (!(u.user_metadata && u.user_metadata.cambiar_clave)) { box.hidden = true; return; }
     box.hidden = false;
     $("ceClaveOk").onclick = async () => {
@@ -249,6 +249,7 @@
     if (h.get("error")) { $("ceEstado").innerHTML = '<span class="err">El enlace del correo no sirvió (' + esc(h.get("error_description") || h.get("error")) + '). Pide uno nuevo con «Crear o cambiar mi contraseña por correo» en la sección 4.</span>'; return true; }
     if (h.get("type") !== "recovery") return false;
     const t = h.get("access_token");
+    try { $("ceClaveUsuario").value = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""; } catch (e) {} // para que el gestor de contraseñas guarde el usuario
     box.hidden = false; $("ceClaveTit").textContent = "Escribe tu contraseña nueva";
     $("ceClaveTxt").textContent = "Llegaste desde el enlace de tu correo. Escribe una contraseña que solo tú conozcas (mínimo 10 caracteres). Después entra con tu correo y esa contraseña en la sección 4.";
     box.scrollIntoView({ block: "center" });

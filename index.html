@@ -15,7 +15,7 @@
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno · PILOTO BD-2</h1>
-    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.16-1</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
+    <p class="note" style="background:#fff3cd;padding:4px 8px;border-radius:6px">Copia de prueba · versión piloto <b>2026.12.16-2</b>. La sección «Asesor» lee el núcleo con tus permisos. La captura de esta copia sigue siendo de prueba: no registres aquí información real de clientes.</p>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -36,9 +36,12 @@
     <div class="warnbox" id="ceClave" hidden>
       <b id="ceClaveTit">Primera entrada: elige tu contraseña</b>
       <span class="note" id="ceClaveTxt">Entraste con una contraseña temporal. Escribe una nueva que solo tú conozcas (mínimo 10 caracteres).</span>
-      <input type="password" id="ceClave1" autocomplete="new-password" placeholder="Nueva contraseña" aria-label="Nueva contraseña">
-      <input type="password" id="ceClave2" autocomplete="new-password" placeholder="Repite la contraseña" aria-label="Repite la contraseña">
-      <div class="row"><button class="b p" id="ceClaveOk">Guardar mi contraseña</button></div>
+      <form id="ceClaveForm" action="#" method="post" autocomplete="on" onsubmit="return false">
+      <input type="text" id="ceClaveUsuario" name="username" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <input type="password" id="ceClave1" name="new-password" autocomplete="new-password" placeholder="Nueva contraseña" aria-label="Nueva contraseña">
+      <input type="password" id="ceClave2" name="confirm-password" autocomplete="new-password" placeholder="Repite la contraseña" aria-label="Repite la contraseña">
+      <div class="row"><button class="b p" id="ceClaveOk" type="submit">Guardar mi contraseña</button></div>
+      </form>
       <span class="note" id="ceClaveMsg" role="status"></span>
     </div>
     <div id="ce-inicio"><div id="ceInicio" class="lista"></div>
@@ -134,9 +137,9 @@
     <details class="more" id="srvBox" open>
       <summary>Servidor de sincronización (piloto Supabase + PowerSync)</summary>
       <label for="psCorreo">Usuario (correo)</label>
-      <input type="email" id="psCorreo" placeholder="ana.prueba@fitopulso.test" autocomplete="username">
+      <input type="email" id="psCorreo" name="username" placeholder="ana.prueba@fitopulso.test" autocomplete="username">
       <label for="psClave">Contraseña</label>
-      <input type="password" id="psClave" autocomplete="current-password">
+      <input type="password" id="psClave" name="password" autocomplete="current-password">
       <div class="row"><button class="b p" id="psEntrar">Entrar</button><button class="b" id="psDiag">Diagnóstico PowerSync</button></div>
       <div class="row"><button class="b" id="psOlvido" type="button">Crear o cambiar mi contraseña por correo</button></div>
       <pre id="psDiagOut" class="note mono" style="white-space:pre-wrap;font-size:11px" hidden></pre>

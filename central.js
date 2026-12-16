@@ -1,8 +1,8 @@
-/* NG-INT-3 · Pantallas del asesor sobre el núcleo ng: Inicio del día, Buscar y Ficha, y «Enviar por WhatsApp».
+/* NG-INT-3 + NG-ENT-1 · Pantallas del asesor sobre el núcleo ng: Inicio del día, Buscar y Ficha, y «Enviar por WhatsApp».
    Solo LEE el núcleo con las funciones public.app_* (RLS de ng con los permisos de quien entra). No escribe en la base.
    Sin señal muestra la última consulta guardada en este teléfono, con su hora. */
 (function () {
-  const VERSION = "central 2026.12.13-3";
+  const VERSION = "central 2026.12.16-1";
   const API = localStorage.getItem("fp-central-api") || "https://oswkboslwmbacaolpool.supabase.co";
   const CLAVE = "sb_publishable_nekb_G_-x08MnZHnFzXUhA_denThNMD"; // clave publicable del proyecto piloto (no secreta)
   const $ = (id) => document.getElementById(id);
@@ -137,26 +137,75 @@
     } catch (e) { falla(el, e); }
   }
 
-  /* ---- 3. Ficha del predio o sector ---- */
-  let lugar = "";
+  /* ---- 3. Ficha del predio o sector: entorno de trabajo del asesor (NG-ENT-1 etapa 1) ----
+     Un solo contexto (predio + sector elegido) y paneles que lo usan. Cada herramienta futura (Informes, Fertilización,
+     Chat FitoPulso) se agrega como un panel más de PANELES: lee el mismo contexto y la misma base, sin copiar datos. */
+  let lugar = "", panel = localStorage.getItem("fp-central-panel") || "resumen";
+  const contexto = () => { const p = predioAct(); return p ? { predio: p.id, org: p.org_id, lugar: lugar || p.id, sector: lugar && lugar !== p.id ? (p.sectores || []).find((s) => s.id === lugar) || null : null } : null; };
+  const PANELES = [
+    { id: "resumen", nombre: "Resumen" },
+    { id: "analisis", nombre: "Análisis" },
+    { id: "linea", nombre: "Línea de tiempo" },
+    { id: "informes", nombre: "Informes", previsto: true },
+    { id: "chat", nombre: "Chat FitoPulso", previsto: true },
+  ];
+  let fichaAct = null, lineaAct = [], enAct = null;
   async function ficha() {
     const el = $("ceFicha"); const p = predioAct(); if (!p) { el.innerHTML = '<p class="note">Entra con tu usuario para ver tus predios.</p>'; return; }
     if (!lugar || (lugar !== p.id && !(p.sectores || []).some((s) => s.id === lugar))) lugar = p.id;
+    if (!PANELES.some((x) => x.id === panel)) panel = "resumen";
     el.innerHTML = '<p class="note">Consultando…</p>';
     try {
       const [{ datos: f, en }, { datos: linea }] = await Promise.all([rpc("app_ficha", { p_lugar: lugar }), rpc("app_linea", { p_lugar: lugar, p_limite: 150 })]);
-      const fv = f.ficha || {}; const L = f.lugar || {};
+      fichaAct = f; lineaAct = linea || []; enAct = en;
+      const L = f.lugar || {};
       const chips = `<div class="chips" id="ceLugares"><button class="chip" data-l="${esc(p.id)}" aria-pressed="${lugar === p.id}">Todo el predio</button>${(p.sectores || []).map((s) => `<button class="chip" data-l="${esc(s.id)}" aria-pressed="${lugar === s.id}">${esc(s.codigo)}</button>`).join("")}</div>`;
       const datosFijos = [L.superficie_ha ? `superficie ${L.superficie_ha} ha` : "", L.poste ? `poste ${L.poste}` : ""].filter(Boolean).join(" · ");
       el.innerHTML = chips + aviso(en) +
         `<h3>${esc(L.nivel === "predio" ? L.nombre || L.codigo : (L.codigo || "") + (f.padre ? " · " + (f.padre.nombre || f.padre.codigo) : ""))}</h3>` +
         `<p class="note">${f.registros} registro(s) en el núcleo${datosFijos ? " · " + esc(datosFijos) : ""}.</p>` +
-        (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : "") +
-        ((fv.decisiones_vigentes || []).length ? `<h3>Decisiones vigentes</h3>` + fv.decisiones_vigentes.map((x) => `<div class="item">${esc(x.opcion || x.producto || x.hecho)}<span class="note">${esc(x.estado)} · ${esc(fecha(x.fecha))}</span></div>`).join("") : "") +
-        (Object.keys(fv.ultimo_analisis || {}).length ? `<h3>Últimos análisis</h3>` + Object.entries(fv.ultimo_analisis).map(([k, a]) => `<div class="item"><b>${esc(k)}</b><span class="note">${esc(fecha(a.fecha))}</span></div>`).join("") : "") +
-        `<h3>Línea de tiempo</h3>` + (linea.length ? linea.map(fila).join("") : '<p class="note">Sin registros.</p>');
+        `<div class="tabs paneles" id="cePaneles" role="tablist">${PANELES.map((x) => `<button data-panel="${x.id}" role="tab" aria-selected="${x.id === panel}">${esc(x.nombre)}${x.previsto ? " <small>(previsto)</small>" : ""}</button>`).join("")}</div>` +
+        `<div id="cePanel"></div>`;
       $("ceLugares").onclick = (e) => { const b = e.target.closest("[data-l]"); if (b) { lugar = b.dataset.l; ficha(); } };
+      $("cePaneles").onclick = (e) => { const b = e.target.closest("[data-panel]"); if (b) abrirPanel(b.dataset.panel); };
+      abrirPanel(panel);
     } catch (e) { falla(el, e); }
+  }
+  function abrirPanel(id) {
+    panel = id; localStorage.setItem("fp-central-panel", id);
+    for (const b of document.querySelectorAll("#cePaneles [data-panel]")) b.setAttribute("aria-selected", b.dataset.panel === id);
+    const el = $("cePanel"); if (!el) return;
+    ({ resumen: panelResumen, analisis: panelAnalisis, linea: panelLinea, informes: panelInformes, chat: panelChat }[id] || panelResumen)(el);
+  }
+  function panelResumen(el) {
+    const fv = (fichaAct && fichaAct.ficha) || {};
+    const ua = Object.entries(fv.ultimo_analisis || {});
+    el.innerHTML = (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : '<p class="note">Sin informe registrado.</p>') +
+      ((fv.decisiones_vigentes || []).length ? `<h3>Decisiones vigentes</h3>` + fv.decisiones_vigentes.map((x) => `<div class="item">${esc(x.opcion || x.producto || x.hecho)}<span class="note">${esc(x.estado)} · ${esc(fecha(x.fecha))}</span></div>`).join("") : "") +
+      (ua.length ? `<h3>Últimos análisis</h3>` + ua.map(([k, a]) => `<div class="item"><b>${esc(k)}</b><span class="note">${esc(fecha(a.fecha))}</span></div>`).join("") + '<p class="note">El detalle y la evolución están en «Análisis».</p>' : "") +
+      `<h3>Lo más reciente</h3>` + (lineaAct.length ? lineaAct.slice(0, 5).map(fila).join("") + (lineaAct.length > 5 ? '<p class="note">Todo el historial está en «Línea de tiempo».</p>' : "") : '<p class="note">Sin registros.</p>');
+  }
+  function panelLinea(el) { el.innerHTML = `<h3>Línea de tiempo</h3>` + (lineaAct.length ? lineaAct.map(fila).join("") : '<p class="note">Sin registros.</p>'); }
+  /* Análisis: una consulta por predio (app_analisis, ~0,3 s en el predio más grande); el sector se filtra aquí sin volver a consultar. */
+  const analisisCache = {}; let estadoAn = { clase: "", param: "" };
+  async function panelAnalisis(el) {
+    const c = contexto(); if (!c) return;
+    el.innerHTML = '<p class="note">Consultando análisis…</p>';
+    try {
+      let P = analisisCache[c.predio];
+      if (!P) { const { datos, en } = await rpc("app_analisis", { p_predio: c.predio }); P = analisisCache[c.predio] = FPAnalisis.preparar(datos); if (P) P.en = en; }
+      if (panel !== "analisis" || !$("cePanel")) return;
+      const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, param: n.param }; pintar(); }); };
+      pintar();
+    } catch (e) { falla(el, e); }
+  }
+  function panelInformes(el) {
+    const fv = (fichaAct && fichaAct.ficha) || {};
+    el.innerHTML = `<div class="item previsto"><b>Informes · previsto (etapa 3)</b><span>Aquí se armará el informe del predio a partir de esta misma ficha: análisis, línea de tiempo, decisiones vigentes y carencias. Primero la revisión con la ficha viva, después su aprobación y un único PDF de máximo 2 hojas.</span><span class="note">Todavía no está activo. No usa inteligencia artificial ni genera gastos.</span></div>` +
+      (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe registrado: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : "");
+  }
+  function panelChat(el) {
+    el.innerHTML = `<div class="item previsto"><b>Chat FitoPulso · previsto (etapa 5)</b><span>Preguntas sobre este predio o sector («¿cómo ha cambiado el nitrato en S3?») respondidas solo con sus registros y con la cita de cada dato.</span><span class="note">No está activo: necesita autorizar un modelo de inteligencia artificial, que tiene costo. Mientras tanto, use «Buscar» y «Análisis».</span></div>`;
   }
 
   /* ---- primera entrada con contraseña temporal: la persona elige la suya (GoTrue /auth/v1/user) ---- */
@@ -226,9 +275,9 @@
     mostrar(pestana);
   }
   $("ceTabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) mostrar(b.dataset.t); };
-  $("cePredio").onchange = () => { predio = $("cePredio").value; localStorage.setItem("fp-central-predio", predio); lugar = ""; $("bqPredio").value = predio; mostrar(pestana); };
+  $("cePredio").onchange = () => { predio = $("cePredio").value; localStorage.setItem("fp-central-predio", predio); lugar = ""; estadoAn = { clase: "", param: "" }; $("bqPredio").value = predio; mostrar(pestana); };
   $("bqIr").onclick = buscar; $("bqTexto").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
   $("ceRefrescar").onclick = refrescar;
-  window.__central = { VERSION, refrescar, rpc, predio: () => predioAct(), guardarHoja, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
+  window.__central = { VERSION, refrescar, rpc, contexto, PANELES, abrirPanel, predio: () => predioAct(), guardarHoja, textoHoja: (sel) => textoHoja(ultimoInicio, sel) };
   if (!recuperando) setTimeout(refrescar, 600); // al volver del enlace del correo no se tapa el aviso
 })();

@@ -45,6 +45,7 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   ok(C.join() === "Fecha,pH,CE,NO3" && F.length === 3 && pedidos === 0, "11 al elegir S1 el panel se queda en Análisis, filtra el sector y no vuelve a consultar");
   ok(await p.$$eval(".graf-an circle", (c) => c.length) === 3 && await p.$$eval(".graf-an .pt-ded", (c) => c.length) === 1 && /pH/.test(await p.$eval(".graf-an", (s) => s.getAttribute("aria-label"))), "12 evolución de pH en S1: 3 puntos, el de año deducido hueco");
   await p.click('#anParams [data-p="no3"]'); await sleep(100);
+  if (process.env.FOTO) { await p.setViewportSize({ width: 400, height: 1100 }); await (await p.$("#ce-ficha")).screenshot({ path: process.env.FOTO }); }
   ok(/NO3/.test(await p.$eval(".graf-an", (s) => s.getAttribute("aria-label"))) && /NO3 \(ppm\) · 3 análisis/.test(await p.textContent("#cePanel")), "13 cambiar de parámetro redibuja la evolución (NO3 en ppm)");
   // S2: valor dudoso
   await p.click('#ceLugares [data-l="s2"]'); await esperar(p, "Savia");

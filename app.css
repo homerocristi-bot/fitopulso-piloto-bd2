@@ -104,3 +104,5 @@ table.libro th{background:#eef5ef}
 .graf-an .eje{stroke:var(--line)}.graf-an text{font-size:10px;fill:var(--muted)}
 .graf-an .ln{fill:none;stroke:var(--leaf);stroke-width:2}
 .graf-an .pt{fill:var(--leaf)}.graf-an .pt-ded{fill:var(--bg);stroke:var(--leaf);stroke-width:1.5}.graf-an .pt-dud{fill:#c0392b}
+#ceLugares,#anClases,#anParams{display:flex;flex-wrap:wrap;gap:6px}
+#ceLugares .chip,#anClases .chip,#anParams .chip{min-height:40px;padding:6px 12px}
